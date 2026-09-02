@@ -67,8 +67,7 @@ public class SecurityConfiguration {
                                 "/profile/**",
                                 "/userActivity/**",
                                 "/admin/**",
-                                "/gamification/**",
-                                "/send-email"
+                                "/gamification/**"
                         ).authenticated()
                         .anyRequest().authenticated()
                 )

@@ -39,3 +39,5 @@ uploads/
 src/main/resources/application-local.properties
 .env
 .env.local
+.env.*
+!.env.example

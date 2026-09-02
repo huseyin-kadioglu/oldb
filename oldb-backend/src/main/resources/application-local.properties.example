@@ -8,7 +8,8 @@ spring.datasource.username=myuser
 spring.datasource.password=mypassword
 spring.jpa.hibernate.ddl-auto=update
 
-# Mailpit — http://localhost:8025
+# Mailpit only (docker compose service mailpit). Inbox: http://localhost:8025
+# Do not point local at Resend/Gmail — LocalEnvironmentValidator rejects non-loopback SMTP.
 spring.mail.host=localhost
 spring.mail.port=1025
 spring.mail.username=
@@ -23,3 +24,6 @@ app.mail.daily-cap=0
 app.backend.url=http://localhost:8080
 app.frontend.url=http://localhost:3000
 app.cors.allowed-origins=http://localhost:3000
+
+# Optional. Promotes this account to ADMIN on startup. Keep personal mail out of git.
+app.founder-email=

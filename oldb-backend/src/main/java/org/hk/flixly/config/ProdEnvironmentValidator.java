@@ -75,6 +75,15 @@ public class ProdEnvironmentValidator {
             log.warn("Prod JDBC URL'de sslmode yok. Yönetilen Postgres için ?sslmode=require ekleyin.");
         }
 
+        String mailFrom = environment.getProperty("app.mail.from", "").toLowerCase();
+        String mailUser = environment.getProperty("spring.mail.username", "").toLowerCase();
+        if (mailFrom.contains("@gmail.com") || mailUser.endsWith("@gmail.com")) {
+            log.warn("Prod MAIL_FROM / MAIL_USERNAME kişisel Gmail. Transactional sağlayıcı veya domain mailbox kullanın.");
+        }
+        if (mailFrom.contains("localhost") || mailFrom.contains("noreply@your-verified-domain")) {
+            log.warn("Prod MAIL_FROM henüz gerçek domain değil. Herkese açık kayıt için SPF/DKIM doğrulanmış noreply@domain kullanın.");
+        }
+
         log.info("Prod güvenlik doğrulaması tamam.");
     }
 

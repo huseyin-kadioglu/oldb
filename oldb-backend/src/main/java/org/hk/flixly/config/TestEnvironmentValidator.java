@@ -33,6 +33,7 @@ public class TestEnvironmentValidator {
                     "Test profili yalnızca oldb_test veritabanına bağlanabilir: " + datasourceUrl
             );
         }
+        MailHostGuard.rejectGmailSmtp(environment.getProperty("spring.mail.host", ""));
         log.info(
                 "Test ortamı — backend={}, frontend={}",
                 appProperties.getBackendUrl(),

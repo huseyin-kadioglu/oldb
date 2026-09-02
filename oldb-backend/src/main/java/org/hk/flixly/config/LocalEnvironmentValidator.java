@@ -38,6 +38,7 @@ public class LocalEnvironmentValidator {
                             + "application-local.properties.example dosyasını kopyalayın."
             );
         }
+        MailHostGuard.requireMailpit(environment.getProperty("spring.mail.host", ""));
         log.info("Local ortamı — DB={}", datasourceUrl);
     }
 }
