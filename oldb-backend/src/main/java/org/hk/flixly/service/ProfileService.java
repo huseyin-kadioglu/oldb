@@ -5,6 +5,7 @@ import org.hk.flixly.controller.UpdateProfileRequest;
 import org.hk.flixly.model.*;
 import org.hk.flixly.model.entity.AuthorEntity;
 import org.hk.flixly.model.entity.BookEntity;
+import org.hk.flixly.model.entity.CommentEntity;
 import org.hk.flixly.model.entity.UserActivityEntity;
 import org.hk.flixly.model.entity.UserBookMapEntity;
 import org.hk.flixly.model.enums.BookActivityStatus;
@@ -33,12 +34,15 @@ public class ProfileService {
     private final UserRepository userRepository;
     private final UserBookMapRepository bookMapRepository;
     private final ActivityRepository activityRepository;
+    private final CommentRepository commentRepository;
     private final PasswordEncoder passwordEncoder;
     private final GamificationService gamificationService;
     private final GenrePreferenceService genrePreferenceService;
     private final AvatarStorageService avatarStorageService;
     private final DailyReadCheckinService dailyReadCheckinService;
     private final ProfileShowcaseService profileShowcaseService;
+    private final ProfileFeaturedService profileFeaturedService;
+    private final LoginStreakService loginStreakService;
 
     public ProfileInfoDTO getProfileInfo(UserDetails userDetails) {
         UserEntity user = userRepository.findByEmail(userDetails.getUsername())
@@ -77,6 +81,7 @@ public class ProfileService {
         response.setCanUploadAvatar(true);
         response.setYearlyBookGoal(userEntity.getYearlyBookGoal());
         response.setShowcases(profileShowcaseService.listForUser(userEntity.getId()));
+        response.setFeaturedBooks(profileFeaturedService.listForUser(userEntity.getId()));
         response.setShowcaseLimit(profileShowcaseService.showcaseLimitForRole(role));
 
         List<UserBookMapEntity> userBookMaps = bookMapRepository.findByUserId(userEntity.getId());
@@ -117,20 +122,23 @@ public class ProfileService {
         response.setDroppedBooks(statusBookListMap.getOrDefault(BookActivityStatus.DROPPED, Collections.emptyList()));
 
         List<UserActivityEntity> userActivities = activityRepository.findAllByUserId(userEntity.getId());
-        response.setRecentActivity(buildRecentActivities(userActivities, bookIdToEntityMap, authorIdToEntityMap));
+        response.setRecentActivity(buildRecentActivities(
+                userActivities, bookIdToEntityMap, authorIdToEntityMap, userEntity.getId()));
         response.setReviews(buildReviews(userActivities, bookIdToEntityMap, authorIdToEntityMap));
         applyReadingStats(response, userActivities, bookIdToEntityMap, readBooks.size());
         response.setAverageRating(computeAverageRating(userActivities));
         response.setReadingStreak(dailyReadCheckinService.streakForUser(userEntity.getId()));
+        response.setLoginStreak(loginStreakService.currentStreak(userEntity.getId()));
         response.setMostFrequentRating(computeMostFrequentRating(userActivities));
 
         response.setContinueReading(buildContinueReading(userBookMaps, bookIdToEntityMap, authorIdToEntityMap, userActivities));
         try {
             response.setChallenges(gamificationService.getChallengesForUser(userEntity.getId()));
-            gamificationService.evaluateAndPersist(userEntity.getId());
-            response.setEarnedBadgeCount((int) gamificationService.countEarned(userEntity.getId()));
+            List<BadgeProgressDto> badges = gamificationService.getBadgesForUser(userEntity.getId());
+            List<BadgeProgressDto> earned = badges.stream().filter(BadgeProgressDto::isEarned).toList();
+            response.setEarnedBadges(earned);
+            response.setEarnedBadgeCount(earned.size());
             response.setFeaturedBadge(gamificationService.getFeaturedBadge(userEntity.getId()));
-            response.setEarnedBadges(Collections.emptyList());
         } catch (Exception ignored) {
             response.setChallenges(Collections.emptyList());
             response.setEarnedBadges(Collections.emptyList());
@@ -144,6 +152,7 @@ public class ProfileService {
         }
 
         // null-safe lists for FE
+        if (response.getFeaturedBooks() == null) response.setFeaturedBooks(Collections.emptyList());
         if (response.getFavoriteBooks() == null) response.setFavoriteBooks(Collections.emptyList());
         if (response.getReadList() == null) response.setReadList(Collections.emptyList());
         if (response.getReadBooks() == null) response.setReadBooks(Collections.emptyList());
@@ -227,7 +236,18 @@ public class ProfileService {
     private List<UserActivityWithBookDTO> buildRecentActivities(
             List<UserActivityEntity> activities,
             Map<Long, BookEntity> bookMap,
-            Map<Long, AuthorEntity> authorMap) {
+            Map<Long, AuthorEntity> authorMap,
+            Long userId) {
+
+        Map<Long, String> commentByBook = new HashMap<>();
+        for (CommentEntity comment : commentRepository.findByUserIdOrderByCreatedAtDesc(userId)) {
+            if (!CommentService.BOOK.equals(comment.getTargetType()) || comment.getTargetId() == null) {
+                continue;
+            }
+            String body = comment.getBody();
+            if (body == null || body.isBlank()) continue;
+            commentByBook.putIfAbsent(comment.getTargetId(), body);
+        }
 
         return activities.stream()
                 .sorted(Comparator.comparing(
@@ -244,7 +264,11 @@ public class ProfileService {
                     dto.setReadDate(activity.getReadDate());
                     dto.setUserId(activity.getUserId());
                     dto.setRating(activity.getRating());
-                    dto.setComment(activity.getComment());
+                    String comment = activity.getComment();
+                    if (comment == null || comment.isBlank()) {
+                        comment = commentByBook.get(activity.getBookId());
+                    }
+                    dto.setComment(comment);
                     dto.setStatus(activity.getStatus());
                     dto.setUpdateDate(activity.getUpdateDate());
 

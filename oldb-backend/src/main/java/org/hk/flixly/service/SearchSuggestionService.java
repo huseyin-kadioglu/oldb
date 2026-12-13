@@ -87,7 +87,8 @@ public class SearchSuggestionService {
                 SELECT a.id,
                        a.name,
                        a.portrait,
-                       (SELECT COUNT(*) FROM books b WHERE b.author_id = a.id) AS book_count
+                       (SELECT COUNT(*) FROM books b WHERE b.author_id = a.id) AS book_count,
+                       a.country
                 FROM authors a
                 WHERE lower(a.name) LIKE :pattern
                 ORDER BY
@@ -112,6 +113,7 @@ public class SearchSuggestionService {
                     .name(toString(row[1]))
                     .imageUrl(toString(row[2]))
                     .bookCount(toLong(row[3]))
+                    .country(toString(row[4]))
                     .build());
         }
         return out;

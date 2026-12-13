@@ -12,6 +12,18 @@ import java.util.Optional;
 public interface UserBookMapRepository extends JpaRepository<UserBookMapEntity, Long> {
     List<UserBookMapEntity> findByUserId(Long userId);
 
+    @Query(value = """
+            SELECT * FROM user_book_map
+            WHERE user_id IN (:userIds)
+              AND status IN ('LIKE', 'LIBRARY', 'READLIST')
+            ORDER BY updated_at DESC NULLS LAST
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<UserBookMapEntity> findRecentShelfMaps(
+            @Param("userIds") Collection<Long> userIds,
+            @Param("limit") int limit
+    );
+
     @Query("SELECT ub.bookId, ub.status, COUNT(ub.userId) FROM UserBookMapEntity ub GROUP BY ub.bookId, ub.status")
     List<Object[]> findBookStatusCounts();
 

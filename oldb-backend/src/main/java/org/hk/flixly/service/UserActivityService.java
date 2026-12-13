@@ -53,14 +53,24 @@ public class UserActivityService {
 
         Optional<UserActivityEntity> existingActivity =
                 activityRepository.findByUserIdAndBookIdAndStatus(userId, bookId, status);
+        boolean fresh = existingActivity.isEmpty();
+        boolean alreadyFinished = existingActivity.map(item -> item.getReadDate() != null).orElse(false);
 
         UserActivityEntity entity = existingActivity.orElseGet(UserActivityEntity::new);
         entity.setUserId(userId);
         entity.setBookId(bookId);
-        entity.setRating(activityDto.getRating());
-        entity.setComment(activityDto.getComment());
-        entity.setStartDate(activityDto.getStartDate());
-        entity.setReadDate(activityDto.getReadDate());
+        if (fresh || activityDto.getRating() > 0) {
+            entity.setRating(activityDto.getRating());
+        }
+        if (fresh || activityDto.getComment() != null) {
+            entity.setComment(activityDto.getComment());
+        }
+        if (fresh || activityDto.getStartDate() != null) {
+            entity.setStartDate(activityDto.getStartDate());
+        }
+        if (fresh || activityDto.getReadDate() != null) {
+            entity.setReadDate(activityDto.getReadDate());
+        }
         entity.setStatus(status);
         entity.setUpdateDate(LocalDate.now());
 
@@ -97,7 +107,7 @@ public class UserActivityService {
         }
         userBookMapRepository.save(map);
 
-        if (isFinishedRead(status)) {
+        if (isFinishedRead(status) && !alreadyFinished) {
             notificationService.notifySameBookReaders(userId, bookId);
         }
 

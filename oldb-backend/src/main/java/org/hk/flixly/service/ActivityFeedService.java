@@ -1,8 +1,12 @@
 package org.hk.flixly.service;
 
 import org.hk.flixly.model.ActivityFeedItemDto;
+import org.hk.flixly.model.FeaturedBookDto;
+import org.hk.flixly.model.GroupedActivityDto;
+import org.hk.flixly.model.GroupedActivityPageDto;
 import org.hk.flixly.model.UserEntity;
 import org.hk.flixly.model.entity.BookEntity;
+import org.hk.flixly.model.entity.UserBookMapEntity;
 import org.hk.flixly.model.entity.CommentEntity;
 import org.hk.flixly.model.entity.CommentLikeEntity;
 import org.hk.flixly.model.entity.UserActivityEntity;
@@ -18,6 +22,9 @@ import org.hk.flixly.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -185,6 +192,168 @@ public class ActivityFeedService {
                     .build());
         }
         return result;
+    }
+
+    /**
+     * Takip edilen kişilerin aktiviteleri. Aynı kullanıcı, aynı gün ve aynı tür
+     * tek satırda birleşir. Takip ilişkisi gizlilik sınırıdır; e-posta dönülmez.
+     */
+    public GroupedActivityPageDto followingGrouped(Long viewerId, int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 30);
+        if (viewerId == null) {
+            return GroupedActivityPageDto.builder()
+                    .items(List.of()).page(safePage).size(safeSize).hasMore(false).followingAnyone(false)
+                    .build();
+        }
+        List<Long> following = followRepository.findFollowingIds(viewerId);
+        if (following.isEmpty()) {
+            return GroupedActivityPageDto.builder()
+                    .items(List.of()).page(safePage).size(safeSize).hasMore(false).followingAnyone(false)
+                    .build();
+        }
+
+        List<RawEvent> events = new ArrayList<>();
+        for (UserBookMapEntity map : userBookMapRepository.findRecentShelfMaps(following, 300)) {
+            if (map.getBookId() == null || map.getUserId() == null || map.getUpdatedAt() == null) {
+                continue;
+            }
+            if (BookActivityStatus.LIKE.equals(map.getStatus())) {
+                events.add(new RawEvent(map.getUserId(), map.getUpdatedAt().toLocalDate(), "LIKE", map.getBookId(), map.getUpdatedAt()));
+            } else if (BookActivityStatus.LIBRARY.equals(map.getStatus())) {
+                events.add(new RawEvent(map.getUserId(), map.getUpdatedAt().toLocalDate(), "LIBRARY", map.getBookId(), map.getUpdatedAt()));
+            } else if (BookActivityStatus.READLIST.equals(map.getStatus()) && map.getCurrentPage() != null && map.getCurrentPage() > 0) {
+                LocalDate day = map.getReadingStartedAt() != null ? map.getReadingStartedAt() : map.getUpdatedAt().toLocalDate();
+                LocalDateTime at = map.getReadingStartedAt() != null
+                        ? map.getReadingStartedAt().atStartOfDay()
+                        : map.getUpdatedAt();
+                events.add(new RawEvent(map.getUserId(), day, "STARTED", map.getBookId(), at));
+            }
+        }
+        for (UserActivityEntity activity : activityRepository.findRecentByUserIds(following, 300)) {
+            if (activity.getBookId() == null || activity.getUserId() == null) {
+                continue;
+            }
+            boolean finished = activity.getReadDate() != null
+                    && (BookActivityStatus.READ.equals(activity.getStatus())
+                    || BookActivityStatus.COMPLETED.equals(activity.getStatus()));
+            if (finished) {
+                events.add(new RawEvent(
+                        activity.getUserId(),
+                        activity.getReadDate(),
+                        "FINISHED",
+                        activity.getBookId(),
+                        activity.getReadDate().atTime(LocalTime.NOON)
+                ));
+            }
+            LocalDate ratedDay = activity.getUpdateDate() != null ? activity.getUpdateDate() : activity.getReadDate();
+            if (activity.getRating() > 0 && ratedDay != null) {
+                events.add(new RawEvent(
+                        activity.getUserId(), ratedDay, "RATED", activity.getBookId(), ratedDay.atTime(LocalTime.NOON)
+                ));
+            }
+            if (activity.getComment() != null && !activity.getComment().isBlank() && ratedDay != null) {
+                events.add(new RawEvent(
+                        activity.getUserId(), ratedDay, "COMMENTED", activity.getBookId(), ratedDay.atTime(LocalTime.NOON)
+                ));
+            }
+        }
+        for (CommentEntity comment : commentRepository.findRecentBookComments(following, 300)) {
+            if (comment.getCreatedAt() == null || comment.getTargetId() == null) {
+                continue;
+            }
+            events.add(new RawEvent(
+                    comment.getUserId(),
+                    comment.getCreatedAt().toLocalDate(),
+                    "COMMENTED",
+                    comment.getTargetId(),
+                    comment.getCreatedAt()
+            ));
+        }
+
+        Map<String, List<RawEvent>> grouped = new LinkedHashMap<>();
+        for (RawEvent event : events) {
+            String key = event.userId() + ":" + event.day() + ":" + event.type();
+            grouped.computeIfAbsent(key, ignored -> new ArrayList<>()).add(event);
+        }
+        List<Map.Entry<String, List<RawEvent>>> ordered = new ArrayList<>(grouped.entrySet());
+        ordered.sort((a, b) -> latest(b.getValue()).compareTo(latest(a.getValue())));
+
+        int from = safePage * safeSize;
+        if (from >= ordered.size()) {
+            return GroupedActivityPageDto.builder()
+                    .items(List.of()).page(safePage).size(safeSize).hasMore(false).followingAnyone(true)
+                    .build();
+        }
+        int to = Math.min(from + safeSize, ordered.size());
+        List<Map.Entry<String, List<RawEvent>>> slice = ordered.subList(from, to);
+
+        Set<Long> userIds = new HashSet<>();
+        Set<Long> bookIds = new HashSet<>();
+        for (Map.Entry<String, List<RawEvent>> entry : slice) {
+            for (RawEvent event : entry.getValue()) {
+                userIds.add(event.userId());
+                bookIds.add(event.bookId());
+            }
+        }
+        Map<Long, UserEntity> users = new HashMap<>();
+        for (Long id : userIds) {
+            userRepository.findById(id.intValue()).ifPresent(user -> users.put(user.getId(), user));
+        }
+        Map<Long, BookEntity> books = bookRepository.findAllById(bookIds).stream()
+                .collect(Collectors.toMap(BookEntity::getId, Function.identity(), (a, b) -> a));
+
+        List<GroupedActivityDto> items = new ArrayList<>();
+        for (Map.Entry<String, List<RawEvent>> entry : slice) {
+            List<RawEvent> rows = entry.getValue();
+            RawEvent first = rows.get(0);
+            UserEntity user = users.get(first.userId());
+            LinkedHashMap<Long, FeaturedBookDto> uniqueBooks = new LinkedHashMap<>();
+            for (RawEvent event : rows) {
+                BookEntity book = books.get(event.bookId());
+                if (book == null || uniqueBooks.containsKey(book.getId())) {
+                    continue;
+                }
+                uniqueBooks.put(book.getId(), FeaturedBookDto.builder()
+                        .id(book.getId())
+                        .title(book.getTitle())
+                        .coverUrl(book.getCoverUrl())
+                        .build());
+            }
+            if (uniqueBooks.isEmpty() || user == null) {
+                continue;
+            }
+            items.add(GroupedActivityDto.builder()
+                    .id(entry.getKey())
+                    .userId(user.getId())
+                    .username(user.getProfilName())
+                    .avatarUrl(user.getAvatarUrl())
+                    .type(first.type())
+                    .occurredAt(latest(rows))
+                    .bookCount(uniqueBooks.size())
+                    .books(new ArrayList<>(uniqueBooks.values()))
+                    .build());
+        }
+        return GroupedActivityPageDto.builder()
+                .items(items)
+                .page(safePage)
+                .size(safeSize)
+                .hasMore(to < ordered.size())
+                .followingAnyone(true)
+                .build();
+    }
+
+    private static LocalDateTime latest(List<RawEvent> rows) {
+        LocalDateTime best = LocalDateTime.MIN;
+        for (RawEvent event : rows) {
+            if (event.at() != null && event.at().isAfter(best)) {
+                best = event.at();
+            }
+        }
+        return best;
+    }
+
+    private record RawEvent(Long userId, LocalDate day, String type, Long bookId, LocalDateTime at) {
     }
 
     @Transactional

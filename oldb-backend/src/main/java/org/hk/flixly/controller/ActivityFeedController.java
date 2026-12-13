@@ -1,6 +1,7 @@
 package org.hk.flixly.controller;
 
 import org.hk.flixly.model.ActivityFeedItemDto;
+import org.hk.flixly.model.GroupedActivityPageDto;
 import org.hk.flixly.model.UserEntity;
 import org.hk.flixly.repository.UserRepository;
 import org.hk.flixly.service.ActivityFeedService;
@@ -33,6 +34,19 @@ public class ActivityFeedController {
             @AuthenticationPrincipal UserDetails userDetails) {
         Long viewerId = resolveUserId(userDetails);
         return activityFeedService.feed(viewerId, scope, limit);
+    }
+
+    @GetMapping("/following")
+    public GroupedActivityPageDto following(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        Long viewerId = resolveUserId(userDetails);
+        if (viewerId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Giriş gerekli");
+        }
+        return activityFeedService.followingGrouped(viewerId, page, size);
     }
 
     @GetMapping("/recent")

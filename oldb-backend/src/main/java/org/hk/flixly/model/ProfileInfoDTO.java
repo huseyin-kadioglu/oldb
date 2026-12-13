@@ -31,6 +31,8 @@ public class ProfileInfoDTO {
     private Double averageRating;
     /** Ardışık gün okuma/aktivite serisi */
     private Integer readingStreak;
+    /** Uygulamaya art arda giriş günü. Okuma serisinden bağımsızdır. */
+    private Integer loginStreak;
     /** Kullanıcının belirlediği yıllık kitap hedefi; null = yok */
     private Integer yearlyBookGoal;
     /** Bu yıl verilen puanlar arasında en sık görülen (0.5 adımlı); yoksa null */
@@ -58,6 +60,8 @@ public class ProfileInfoDTO {
     private boolean canUploadAvatar;
     /** ADMIN / MODERATOR / PRO — katkı puanı kapılarını bypass eder */
     private boolean scoreBypass;
+    /** Okunan kitaplardan seçilen, sıralı profil vitrini. Raf favorilerinden bağımsızdır. */
+    private List<FeaturedBookDto> featuredBooks;
     /** Profile showcase slots (book + personal quote). */
     private List<ProfileShowcaseDto> showcases;
     /** Max showcase slots for this profile's role (1 free / 3 pro). */

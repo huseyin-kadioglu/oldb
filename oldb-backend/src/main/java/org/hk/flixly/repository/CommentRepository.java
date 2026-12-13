@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,6 +16,18 @@ public interface CommentRepository extends JpaRepository<CommentEntity, Long> {
     Optional<CommentEntity> findByUserIdAndTargetTypeAndTargetId(Long userId, String targetType, Long targetId);
 
     List<CommentEntity> findByUserIdOrderByCreatedAtDesc(Long userId);
+
+    @Query(value = """
+            SELECT * FROM comments
+            WHERE user_id IN (:userIds)
+              AND target_type = 'BOOK'
+            ORDER BY created_at DESC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<CommentEntity> findRecentBookComments(
+            @Param("userIds") Collection<Long> userIds,
+            @Param("limit") int limit
+    );
 
     long countByUserId(Long userId);
 

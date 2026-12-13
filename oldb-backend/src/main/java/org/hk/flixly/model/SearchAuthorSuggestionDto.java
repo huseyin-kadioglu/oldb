@@ -12,4 +12,5 @@ public class SearchAuthorSuggestionDto {
     private String name;
     private String imageUrl;
     private long bookCount;
+    private String country;
 }

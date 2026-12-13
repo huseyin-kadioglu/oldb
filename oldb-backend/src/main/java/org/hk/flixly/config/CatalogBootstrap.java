@@ -81,7 +81,10 @@ public class CatalogBootstrap implements CommandLineRunner {
                 badge("COMMENT_50", "Forum Yıldızı", "50 yorum yaz", "COMMENTS_WRITTEN", 50, "rare", "📢", "Topluluk", false),
                 badge("LIKED_5", "Beğenilen", "Yorumların 5 beğeni alsın", "COMMENT_LIKES", 5, "uncommon", "👍", "Topluluk", false),
                 badge("LIKED_25", "Popüler Kalem", "Yorumların 25 beğeni alsın", "COMMENT_LIKES", 25, "rare", "✨", "Topluluk", false),
-                badge("LIKED_100", "Topluluk Favorisi", "Yorumların 100 beğeni alsın", "COMMENT_LIKES", 100, "legendary", "🌟", "Topluluk", true)
+                badge("LIKED_100", "Topluluk Favorisi", "Yorumların 100 beğeni alsın", "COMMENT_LIKES", 100, "legendary", "🌟", "Topluluk", true),
+                badge("LOGIN_7", "Yedi Gün", "Yedi gün boyunca kesintisiz giriş yaptın", "LOGIN_STREAK", 7, "uncommon", "login-7", "Giriş", false),
+                badge("LOGIN_30", "Bir Ay", "Otuz gün boyunca kesintisiz giriş yaptın", "LOGIN_STREAK", 30, "rare", "login-30", "Giriş", false),
+                badge("LOGIN_365", "Bir Yıl", "Bir yıl boyunca kesintisiz giriş yaptın", "LOGIN_STREAK", 365, "legendary", "login-365", "Giriş", true)
         );
         int added = 0;
         for (BadgeDefinitionEntity def : wanted) {

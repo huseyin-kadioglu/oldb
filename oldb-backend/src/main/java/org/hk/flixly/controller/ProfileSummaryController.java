@@ -2,6 +2,8 @@ package org.hk.flixly.controller;
 
 import org.hk.flixly.model.ChangePasswordRequest;
 import org.hk.flixly.model.DailyReadCheckinDto;
+import org.hk.flixly.model.FeaturedBookDto;
+import org.hk.flixly.model.FeaturedBooksRequest;
 import org.hk.flixly.model.FeaturedBadgeDto;
 import org.hk.flixly.model.ProfileInfoDTO;
 import org.hk.flixly.model.ProfileShowcaseDto;
@@ -13,6 +15,8 @@ import org.hk.flixly.model.entity.BookEntity;
 import org.hk.flixly.repository.UserRepository;
 import org.hk.flixly.service.DailyReadCheckinService;
 import org.hk.flixly.service.GamificationService;
+import org.hk.flixly.service.LoginStreakService;
+import org.hk.flixly.service.ProfileFeaturedService;
 import org.hk.flixly.service.ProfileService;
 import org.hk.flixly.service.ProfileShowcaseService;
 import org.springframework.http.HttpStatus;
@@ -33,6 +37,8 @@ public class ProfileSummaryController {
     private final ProfileService profileService;
     private final DailyReadCheckinService dailyReadCheckinService;
     private final ProfileShowcaseService profileShowcaseService;
+    private final ProfileFeaturedService profileFeaturedService;
+    private final LoginStreakService loginStreakService;
     private final GamificationService gamificationService;
     private final UserRepository userRepository;
 
@@ -40,11 +46,15 @@ public class ProfileSummaryController {
             ProfileService profileService,
             DailyReadCheckinService dailyReadCheckinService,
             ProfileShowcaseService profileShowcaseService,
+            ProfileFeaturedService profileFeaturedService,
+            LoginStreakService loginStreakService,
             GamificationService gamificationService,
             UserRepository userRepository) {
         this.profileService = profileService;
         this.dailyReadCheckinService = dailyReadCheckinService;
         this.profileShowcaseService = profileShowcaseService;
+        this.profileFeaturedService = profileFeaturedService;
+        this.loginStreakService = loginStreakService;
         this.gamificationService = gamificationService;
         this.userRepository = userRepository;
     }
@@ -153,6 +163,39 @@ public class ProfileSummaryController {
         UserEntity user = requireUser(userDetails);
         gamificationService.clearFeaturedBadge(user.getId());
         return ResponseEntity.ok(Map.of("status", "ok"));
+    }
+
+    @PostMapping("/me/login-day")
+    public java.util.Map<String, Object> recordLoginDay(@AuthenticationPrincipal UserDetails userDetails) {
+        UserEntity user = requireUser(userDetails);
+        int streak = loginStreakService.recordToday(user.getId());
+        gamificationService.evaluateAndPersist(user.getId());
+        return java.util.Map.of("loginStreak", streak);
+    }
+
+    @GetMapping("/me/read-books")
+    public List<FeaturedBookDto> readBooks(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(required = false) String q
+    ) {
+        requireAuth(userDetails);
+        return profileFeaturedService.readBooks(userDetails, q);
+    }
+
+    @PutMapping("/me/featured")
+    public List<FeaturedBookDto> saveFeatured(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestBody FeaturedBooksRequest request
+    ) {
+        requireAuth(userDetails);
+        try {
+            return profileFeaturedService.replace(
+                    userDetails,
+                    request != null ? request.getBookIds() : null
+            );
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     @GetMapping("/{username}/read-checkins")

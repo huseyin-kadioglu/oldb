@@ -49,6 +49,7 @@ public class GamificationService {
     private final UserRepository userRepository;
     private final CommentRepository commentRepository;
     private final UserBadgeEntityRepository userBadgeRepository;
+    private final LoginStreakService loginStreakService;
 
     public GamificationService(
             BadgeDefinitionRepository badgeDefinitionRepository,
@@ -59,7 +60,8 @@ public class GamificationService {
             AuthorRepository authorRepository,
             UserRepository userRepository,
             CommentRepository commentRepository,
-            UserBadgeEntityRepository userBadgeRepository) {
+            UserBadgeEntityRepository userBadgeRepository,
+            LoginStreakService loginStreakService) {
         this.badgeDefinitionRepository = badgeDefinitionRepository;
         this.challengeDefinitionRepository = challengeDefinitionRepository;
         this.activityRepository = activityRepository;
@@ -69,6 +71,7 @@ public class GamificationService {
         this.userRepository = userRepository;
         this.commentRepository = commentRepository;
         this.userBadgeRepository = userBadgeRepository;
+        this.loginStreakService = loginStreakService;
     }
 
     /**
@@ -289,6 +292,7 @@ public class GamificationService {
             case "COUNTRIES_YEAR" -> m.countriesThisYear;
             case "COMMENTS_WRITTEN" -> m.commentsWritten;
             case "COMMENT_LIKES" -> m.commentLikes;
+            case "LOGIN_STREAK" -> m.loginStreak;
             default -> 0;
         };
     }
@@ -369,7 +373,8 @@ public class GamificationService {
                 authorsThisYear.size(),
                 countriesThisYear.size(),
                 commentsWritten,
-                commentLikes
+                commentLikes,
+                loginStreakService.currentStreak(userId)
         );
     }
 
@@ -383,7 +388,8 @@ public class GamificationService {
             int authorsThisYear,
             int countriesThisYear,
             int commentsWritten,
-            int commentLikes
+            int commentLikes,
+            int loginStreak
     ) {
     }
 }
