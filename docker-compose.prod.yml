@@ -1,0 +1,112 @@
+# OLDB production stack — single VPS.
+# Postgres is NOT published to the host. Only Caddy exposes 80/443.
+#
+# Usage (after filling .env.prod):
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Do not use this file for local development (see docker-compose.yml).
+
+name: oldb-prod
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - oldb_pgdata:/var/lib/postgresql/data
+    networks:
+      - oldb_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # No ports: section — Postgres is unreachable from the public internet.
+
+  api:
+    build:
+      context: ./oldb-backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_FLYWAY_ENABLED: "true"
+      SECURITY_JWT_SECRET_KEY: ${SECURITY_JWT_SECRET_KEY}
+      SECURITY_JWT_EXPIRATION_TIME: ${SECURITY_JWT_EXPIRATION_TIME:-900000}
+      SECURITY_JWT_REFRESH_EXPIRATION_TIME: ${SECURITY_JWT_REFRESH_EXPIRATION_TIME:-2592000000}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD}
+      SPRING_MAIL_SSL_TRUST: ${SPRING_MAIL_SSL_TRUST:-}
+      APP_AUTH_ACTIVATION_BASE_URL: ${APP_AUTH_ACTIVATION_BASE_URL}
+      APP_AUTH_FRONTEND_LOGIN_URL: ${APP_AUTH_FRONTEND_LOGIN_URL}
+      APP_AUTH_PASSWORD_RESET_URL_TEMPLATE: ${APP_AUTH_PASSWORD_RESET_URL_TEMPLATE}
+      APP_AUTH_APP_DEEP_LINK_SCHEME: ${APP_AUTH_APP_DEEP_LINK_SCHEME:-oldb}
+      APP_AUTH_MAIL_FROM: ${APP_AUTH_MAIL_FROM:-}
+      APP_CORS_ALLOWED_ORIGIN_PATTERNS: ${APP_CORS_ALLOWED_ORIGIN_PATTERNS}
+      APP_UPLOAD_DIR: /var/oldb/uploads
+      APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL}
+      AUTH_GOOGLE_ENABLED: ${AUTH_GOOGLE_ENABLED:-false}
+      AUTH_GOOGLE_CLIENT_IDS: ${AUTH_GOOGLE_CLIENT_IDS:-}
+      AUTH_APPLE_ENABLED: ${AUTH_APPLE_ENABLED:-false}
+      AUTH_APPLE_CLIENT_IDS: ${AUTH_APPLE_CLIENT_IDS:-}
+      AUTH_APPLE_SERVICES_ID: ${AUTH_APPLE_SERVICES_ID:-}
+      AUTH_APPLE_TEAM_ID: ${AUTH_APPLE_TEAM_ID:-}
+      AUTH_APPLE_KEY_ID: ${AUTH_APPLE_KEY_ID:-}
+      AUTH_APPLE_PRIVATE_KEY_PEM: ${AUTH_APPLE_PRIVATE_KEY_PEM:-}
+      AUTH_APPLE_TOKEN_ENCRYPTION_KEY: ${AUTH_APPLE_TOKEN_ENCRYPTION_KEY:-}
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+    volumes:
+      - oldb_uploads:/var/oldb/uploads
+    networks:
+      - oldb_net
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      OLD_B_DOMAIN: ${OLD_B_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/static:/srv/static:ro
+      - oldb_caddy_data:/data
+      - oldb_caddy_config:/config
+    networks:
+      - oldb_net
+
+networks:
+  # Shared bridge: API can reach SMTP; Postgres has no published host ports.
+  oldb_net:
+
+volumes:
+  oldb_pgdata:
+  oldb_uploads:
+  oldb_caddy_data:
+  oldb_caddy_config:

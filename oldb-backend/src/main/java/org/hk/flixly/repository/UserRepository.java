@@ -1,8 +1,11 @@
 package org.hk.flixly.repository;
 
 import org.hk.flixly.model.UserEntity;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
+import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends CrudRepository<UserEntity, Integer> {
@@ -21,4 +24,26 @@ public interface UserRepository extends CrudRepository<UserEntity, Integer> {
     Optional<UserEntity> findByActivationToken(String token);
 
     long countByStatusTrue();
+
+    /**
+     * Username + display name only — email is intentionally excluded from discovery search.
+     */
+    @Query(value = """
+            SELECT * FROM users u
+            WHERE u.status = TRUE
+              AND (
+                LOWER(u.username) LIKE LOWER(CONCAT('%', :q, '%'))
+                OR LOWER(u.full_name) LIKE LOWER(CONCAT('%', :q, '%'))
+              )
+            ORDER BY
+              CASE
+                WHEN LOWER(u.username) = LOWER(:q) THEN 0
+                WHEN LOWER(u.username) LIKE LOWER(CONCAT(:q, '%')) THEN 1
+                WHEN LOWER(u.full_name) LIKE LOWER(CONCAT(:q, '%')) THEN 2
+                ELSE 3
+              END,
+              u.username ASC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<UserEntity> searchByUsernameOrFullName(@Param("q") String q, @Param("limit") int limit);
 }

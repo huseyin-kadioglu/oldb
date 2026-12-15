@@ -1,0 +1,17 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID.com.oldb.mobile",
+        "paths": [
+          "/reset-password*",
+          "/privacy*",
+          "/terms*",
+          "/support*",
+          "/community*"
+        ]
+      }
+    ]
+  }
+}

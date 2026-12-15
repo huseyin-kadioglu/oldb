@@ -5,15 +5,19 @@ import org.hk.flixly.model.BookResponse;
 import org.hk.flixly.model.BookSocialDto;
 import org.hk.flixly.model.DiscoverFeedDto;
 import org.hk.flixly.model.DiscoverPageDto;
+import org.hk.flixly.model.UserDiscoveryDto;
 import org.hk.flixly.model.UserEntity;
 import org.hk.flixly.repository.UserRepository;
 import org.hk.flixly.service.BookService;
 import org.hk.flixly.service.BookSocialService;
 import org.hk.flixly.service.DiscoverFeedService;
 import org.hk.flixly.service.DiscoverService;
+import org.hk.flixly.service.UserDiscoveryService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @CrossOrigin
 @RestController
@@ -24,6 +28,7 @@ public class BookController {
     private final BookSocialService bookSocialService;
     private final DiscoverService discoverService;
     private final DiscoverFeedService discoverFeedService;
+    private final UserDiscoveryService userDiscoveryService;
     private final UserRepository userRepository;
 
     public BookController(
@@ -31,11 +36,13 @@ public class BookController {
             BookSocialService bookSocialService,
             DiscoverService discoverService,
             DiscoverFeedService discoverFeedService,
+            UserDiscoveryService userDiscoveryService,
             UserRepository userRepository) {
         this.bookService = bookService;
         this.bookSocialService = bookSocialService;
         this.discoverService = discoverService;
         this.discoverFeedService = discoverFeedService;
+        this.userDiscoveryService = userDiscoveryService;
         this.userRepository = userRepository;
     }
 
@@ -125,5 +132,18 @@ public class BookController {
                     .map(UserEntity::getId).orElse(null);
         }
         return bookSocialService.getSocial(bookId, userId);
+    }
+
+    @GetMapping("/{bookId}/readers")
+    public List<UserDiscoveryDto> readers(
+            @PathVariable Long bookId,
+            @RequestParam(defaultValue = "40") int limit,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Long userId = null;
+        if (userDetails != null) {
+            userId = userRepository.findByEmail(userDetails.getUsername())
+                    .map(UserEntity::getId).orElse(null);
+        }
+        return userDiscoveryService.bookReaders(bookId, userId, limit);
     }
 }

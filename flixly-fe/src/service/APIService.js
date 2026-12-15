@@ -819,6 +819,25 @@ export const getPendingAvatars = async () => {
   return response.json();
 };
 
+export const getAdminReports = async (status = "PENDING") => {
+  const token = sessionStorage.getItem("token");
+  const response = await axios.get(`${BASE_URL}admin/reports`, {
+    params: { status },
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};
+
+export const resolveAdminReport = async (id, payload) => {
+  const token = sessionStorage.getItem("token");
+  const response = await axios.post(
+    `${BASE_URL}admin/reports/${id}/resolve`,
+    payload || {},
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  return response.data;
+};
+
 export const approveAvatar = async (userId) => {
   const token = sessionStorage.getItem("token");
   await fetch(`${BASE_URL}admin/pending-avatars/${userId}/approve`, {

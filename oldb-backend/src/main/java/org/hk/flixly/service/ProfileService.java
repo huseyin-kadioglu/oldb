@@ -67,6 +67,7 @@ public class ProfileService {
 
     private ProfileInfoDTO buildProfileInfo(UserEntity userEntity) {
         ProfileInfoDTO response = new ProfileInfoDTO();
+        response.setUserId(userEntity.getId());
         response.setUsername(userEntity.getProfilName());
         response.setProfileName(userEntity.getProfilName());
         response.setEmail(userEntity.getEmail());

@@ -1,15 +1,20 @@
 package org.hk.flixly.controller;
 
+import org.hk.flixly.model.ContentReportDto;
+import org.hk.flixly.model.ResolveReportRequest;
 import org.hk.flixly.model.UserEntity;
 import org.hk.flixly.model.enums.UserRole;
 import org.hk.flixly.repository.UserRepository;
+import org.hk.flixly.service.ContentReportService;
 import org.hk.flixly.service.NotificationService;
 import org.hk.flixly.service.OpenLibraryImportService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -24,14 +29,55 @@ public class AdminController {
     private final UserRepository userRepository;
     private final OpenLibraryImportService openLibraryImportService;
     private final NotificationService notificationService;
+    private final ContentReportService contentReportService;
 
     public AdminController(
             UserRepository userRepository,
             OpenLibraryImportService openLibraryImportService,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            ContentReportService contentReportService) {
         this.userRepository = userRepository;
         this.openLibraryImportService = openLibraryImportService;
         this.notificationService = notificationService;
+        this.contentReportService = contentReportService;
+    }
+
+    @GetMapping("/reports")
+    public List<ContentReportDto> listReports(
+            @RequestParam(defaultValue = "PENDING") String status) {
+        try {
+            if ("PENDING".equalsIgnoreCase(status)) {
+                return contentReportService.listPending();
+            }
+            return contentReportService.listByStatus(status);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+
+    @PostMapping("/reports/{id}/resolve")
+    public ContentReportDto resolveReport(
+            @PathVariable Long id,
+            @RequestBody(required = false) ResolveReportRequest body,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        try {
+            return contentReportService.resolve(userDetails, id, body != null ? body : new ResolveReportRequest());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+
+    @DeleteMapping("/comments/{commentId}")
+    public ResponseEntity<Void> staffDeleteComment(
+            @PathVariable Long commentId,
+            @RequestParam(required = false) String note,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        try {
+            contentReportService.staffDeleteComment(userDetails, commentId, note);
+            return ResponseEntity.ok().build();
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     /** Open Library'den katalog import / zenginleştirme */

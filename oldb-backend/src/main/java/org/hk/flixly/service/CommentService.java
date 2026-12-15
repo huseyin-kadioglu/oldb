@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 public class CommentService {
@@ -39,6 +40,8 @@ public class CommentService {
     private final ActivityRepository activityRepository;
     private final NotificationService notificationService;
     private final GamificationService gamificationService;
+    private final UserBlockService userBlockService;
+    private final ContentFilter contentFilter;
 
     public CommentService(
             CommentRepository commentRepository,
@@ -48,7 +51,9 @@ public class CommentService {
             AuthorRepository authorRepository,
             ActivityRepository activityRepository,
             NotificationService notificationService,
-            GamificationService gamificationService) {
+            GamificationService gamificationService,
+            UserBlockService userBlockService,
+            ContentFilter contentFilter) {
         this.commentRepository = commentRepository;
         this.commentLikeRepository = commentLikeRepository;
         this.userRepository = userRepository;
@@ -57,23 +62,28 @@ public class CommentService {
         this.activityRepository = activityRepository;
         this.notificationService = notificationService;
         this.gamificationService = gamificationService;
+        this.userBlockService = userBlockService;
+        this.contentFilter = contentFilter;
     }
 
     public List<CommentDto> list(String targetType, Long targetId, Long viewerUserId) {
         String type = normalizeType(targetType);
         List<CommentEntity> comments =
                 commentRepository.findByTargetTypeAndTargetIdOrderByUpdatedAtDesc(type, targetId);
+        var blocked = viewerUserId == null ? Set.<Long>of() : userBlockService.blockedPairIds(viewerUserId);
         Map<Long, Double> ratingByUser = Collections.emptyMap();
         if (BOOK.equals(type) && !comments.isEmpty()) {
             List<Long> userIds = comments.stream()
                     .map(CommentEntity::getUserId)
                     .filter(Objects::nonNull)
+                    .filter(id -> !blocked.contains(id))
                     .distinct()
                     .toList();
             ratingByUser = loadBookRatings(targetId, userIds);
         }
         Map<Long, Double> ratings = ratingByUser;
         return comments.stream()
+                .filter(c -> c.getUserId() == null || !blocked.contains(c.getUserId()))
                 .map(c -> toDto(c, viewerUserId, ratings.get(c.getUserId())))
                 .toList();
     }
@@ -95,6 +105,7 @@ public class CommentService {
         if (body.length() > 2000) {
             throw new IllegalArgumentException("Yorum çok uzun");
         }
+        contentFilter.validateUserText(body, "Yorum");
         validateTarget(type, request.getTargetId());
 
         Double rating = null;
@@ -172,6 +183,7 @@ public class CommentService {
                 && !UserRole.isStaff(user.getRole())) {
             throw new IllegalArgumentException("Bu yorumu silemezsin");
         }
+        commentLikeRepository.deleteByCommentId(commentId);
         commentRepository.delete(comment);
     }
 

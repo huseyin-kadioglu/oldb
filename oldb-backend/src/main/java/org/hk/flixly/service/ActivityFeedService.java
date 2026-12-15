@@ -40,6 +40,7 @@ public class ActivityFeedService {
     private final CommentLikeRepository commentLikeRepository;
     private final UserBookMapRepository userBookMapRepository;
     private final NotificationService notificationService;
+    private final UserBlockService userBlockService;
 
     public ActivityFeedService(
             ActivityRepository activityRepository,
@@ -49,7 +50,8 @@ public class ActivityFeedService {
             CommentRepository commentRepository,
             CommentLikeRepository commentLikeRepository,
             UserBookMapRepository userBookMapRepository,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            UserBlockService userBlockService) {
         this.activityRepository = activityRepository;
         this.followRepository = followRepository;
         this.userRepository = userRepository;
@@ -58,6 +60,7 @@ public class ActivityFeedService {
         this.commentLikeRepository = commentLikeRepository;
         this.userBookMapRepository = userBookMapRepository;
         this.notificationService = notificationService;
+        this.userBlockService = userBlockService;
     }
 
     public List<ActivityFeedItemDto> feed(Long viewerId, String scope, int limit) {
@@ -77,12 +80,17 @@ public class ActivityFeedService {
     }
 
     private List<ActivityFeedItemDto> friendsFeed(Long viewerId, int limit) {
-        List<Long> following = followRepository.findFollowingIds(viewerId);
+        Set<Long> blocked = userBlockService.blockedPairIds(viewerId);
+        List<Long> following = followRepository.findFollowingIds(viewerId).stream()
+                .filter(id -> !blocked.contains(id))
+                .toList();
         if (following.isEmpty()) {
             // henüz kimseyi takip etmiyorsa topluluk akışını göster
-            return communityFeed(limit);
+            return filterBlocked(communityFeed(limit), viewerId);
         }
-        return mapActivities(activityRepository.findRecentByUserIds(following, limit), "friends");
+        return filterBlocked(
+                mapActivities(activityRepository.findRecentByUserIds(following, limit), "friends"),
+                viewerId);
     }
 
     private List<ActivityFeedItemDto> youFeed(Long viewerId, int limit) {
@@ -93,12 +101,27 @@ public class ActivityFeedService {
         return mapActivities(activityRepository.findRecentAll(limit), "community");
     }
 
+    private List<ActivityFeedItemDto> filterBlocked(List<ActivityFeedItemDto> items, Long viewerId) {
+        if (viewerId == null || items == null || items.isEmpty()) {
+            return items == null ? List.of() : items;
+        }
+        Set<Long> blocked = userBlockService.blockedPairIds(viewerId);
+        if (blocked.isEmpty()) {
+            return items;
+        }
+        return items.stream()
+                .filter(item -> item.getUserId() == null || !blocked.contains(item.getUserId()))
+                .toList();
+    }
+
     private List<ActivityFeedItemDto> incomingFeed(Long viewerId, int limit) {
         List<ActivityFeedItemDto> items = new ArrayList<>();
 
         // Seni takip edenler
+        Set<Long> blockedIncoming = userBlockService.blockedPairIds(viewerId);
         for (UserFollowEntity f : followRepository.findByFollowingIdOrderByCreatedAtDesc(viewerId)) {
             if (items.size() >= limit) break;
+            if (blockedIncoming.contains(f.getFollowerId())) continue;
             UserEntity follower = userRepository.findById(f.getFollowerId().intValue()).orElse(null);
             if (follower == null) continue;
             items.add(ActivityFeedItemDto.builder()
@@ -124,6 +147,7 @@ public class ActivityFeedService {
             for (CommentLikeEntity like : likes) {
                 if (items.size() >= limit) break;
                 if (like.getUserId().equals(viewerId)) continue;
+                if (blockedIncoming.contains(like.getUserId())) continue;
                 CommentEntity comment = commentMap.get(like.getCommentId());
                 UserEntity liker = userRepository.findById(like.getUserId().intValue()).orElse(null);
                 if (liker == null || comment == null) continue;
@@ -206,7 +230,10 @@ public class ActivityFeedService {
                     .items(List.of()).page(safePage).size(safeSize).hasMore(false).followingAnyone(false)
                     .build();
         }
-        List<Long> following = followRepository.findFollowingIds(viewerId);
+        Set<Long> blocked = userBlockService.blockedPairIds(viewerId);
+        List<Long> following = followRepository.findFollowingIds(viewerId).stream()
+                .filter(id -> !blocked.contains(id))
+                .toList();
         if (following.isEmpty()) {
             return GroupedActivityPageDto.builder()
                     .items(List.of()).page(safePage).size(safeSize).hasMore(false).followingAnyone(false)
@@ -363,6 +390,9 @@ public class ActivityFeedService {
         }
         if (!userRepository.findById(followingId.intValue()).isPresent()) {
             throw new IllegalArgumentException("Kullanıcı bulunamadı");
+        }
+        if (userBlockService.isBlockedEitherWay(followerId, followingId)) {
+            throw new IllegalArgumentException("Engellenen kullanıcıyı takip edemezsin");
         }
         if (followRepository.existsByFollowerIdAndFollowingId(followerId, followingId)) {
             return;

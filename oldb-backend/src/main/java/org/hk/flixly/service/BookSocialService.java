@@ -9,7 +9,6 @@ import org.hk.flixly.repository.*;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 public class BookSocialService {
@@ -35,18 +34,24 @@ public class BookSocialService {
     private final UserBookMapRepository bookMapRepository;
     private final UserRepository userRepository;
     private final ActivityRepository activityRepository;
+    private final UserBlockService userBlockService;
+    private final UserDiscoveryService userDiscoveryService;
 
     public BookSocialService(
             BookRepository bookRepository,
             UserFollowRepository followRepository,
             UserBookMapRepository bookMapRepository,
             UserRepository userRepository,
-            ActivityRepository activityRepository) {
+            ActivityRepository activityRepository,
+            UserBlockService userBlockService,
+            UserDiscoveryService userDiscoveryService) {
         this.bookRepository = bookRepository;
         this.followRepository = followRepository;
         this.bookMapRepository = bookMapRepository;
         this.userRepository = userRepository;
         this.activityRepository = activityRepository;
+        this.userBlockService = userBlockService;
+        this.userDiscoveryService = userDiscoveryService;
     }
 
     public BookSocialDto getSocial(Long bookId, Long viewerId) {
@@ -55,7 +60,8 @@ public class BookSocialService {
 
         return BookSocialDto.builder()
                 .friendsReading(buildFriendsReading(bookId, viewerId))
-                .topReviews(buildTopReviews(bookId))
+                .readers(userDiscoveryService.bookReaders(bookId, viewerId, 12))
+                .topReviews(buildTopReviews(bookId, viewerId))
                 .authorOtherBooks(buildAuthorOtherBooks(book, viewerId))
                 .build();
     }
@@ -68,9 +74,16 @@ public class BookSocialService {
         if (followingIds == null || followingIds.isEmpty()) {
             return List.of();
         }
+        Set<Long> blocked = userBlockService.blockedPairIds(viewerId);
+        List<Long> visible = followingIds.stream()
+                .filter(id -> id != null && !blocked.contains(id))
+                .toList();
+        if (visible.isEmpty()) {
+            return List.of();
+        }
 
         List<UserBookMapEntity> maps = bookMapRepository.findByBookIdAndUserIdInAndStatusIn(
-                bookId, followingIds, FRIEND_STATUSES);
+                bookId, visible, FRIEND_STATUSES);
         if (maps.isEmpty()) {
             return List.of();
         }
@@ -88,27 +101,38 @@ public class BookSocialService {
 
         List<FriendReadingDto> result = new ArrayList<>();
         for (Map.Entry<Long, String> e : bestStatusByUser.entrySet()) {
-            userRepository.findById(e.getKey().intValue()).ifPresent(user ->
-                    result.add(FriendReadingDto.builder()
-                            .userId(user.getId())
-                            .username(user.getProfilName())
-                            .profileName(user.getFullName() != null && !user.getFullName().isBlank()
-                                    ? user.getFullName()
-                                    : user.getProfilName())
-                            .avatarUrl(user.getAvatarUrl())
-                            .role(user.getRole())
-                            .status(e.getValue())
-                            .build()));
+            userRepository.findById(e.getKey().intValue()).ifPresent(user -> {
+                if (!user.isStatus()) {
+                    return;
+                }
+                result.add(FriendReadingDto.builder()
+                        .userId(user.getId())
+                        .username(user.getProfilName())
+                        .profileName(user.getFullName() != null && !user.getFullName().isBlank()
+                                ? user.getFullName()
+                                : user.getProfilName())
+                        .avatarUrl(user.getAvatarUrl())
+                        .role(user.getRole())
+                        .status(e.getValue())
+                        .build());
+            });
         }
         result.sort(Comparator.comparing(FriendReadingDto::getProfileName, Comparator.nullsLast(String::compareToIgnoreCase)));
         return result;
     }
 
-    private List<BookReviewSnippetDto> buildTopReviews(Long bookId) {
-        List<UserActivityEntity> reviews = activityRepository.findTopReviewsByBookId(bookId, 3);
+    private List<BookReviewSnippetDto> buildTopReviews(Long bookId, Long viewerId) {
+        Set<Long> blocked = userBlockService.blockedPairIds(viewerId);
+        List<UserActivityEntity> reviews = activityRepository.findTopReviewsByBookId(bookId, 8);
         List<BookReviewSnippetDto> result = new ArrayList<>();
         for (UserActivityEntity a : reviews) {
+            if (a.getUserId() != null && blocked.contains(a.getUserId())) {
+                continue;
+            }
             UserEntity user = userRepository.findById(a.getUserId().intValue()).orElse(null);
+            if (user != null && !user.isStatus()) {
+                continue;
+            }
             result.add(BookReviewSnippetDto.builder()
                     .activityId(a.getId())
                     .userId(a.getUserId())
@@ -124,6 +148,9 @@ public class BookSocialService {
                     .comment(a.getComment())
                     .readDate(a.getReadDate())
                     .build());
+            if (result.size() >= 3) {
+                break;
+            }
         }
         return result;
     }

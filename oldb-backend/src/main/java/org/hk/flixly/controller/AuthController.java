@@ -127,31 +127,40 @@ public class AuthController {
 
     private String loginUrl() {
         String url = authAppProperties.getFrontendLoginUrl();
-        return url == null || url.isBlank() ? "http://localhost:3000/login" : url;
+        if (url != null && !url.isBlank()) {
+            return url;
+        }
+        String scheme = authAppProperties.getAppDeepLinkScheme();
+        if (scheme == null || scheme.isBlank()) {
+            scheme = "oldb";
+        }
+        return scheme + "://home";
     }
 
     private String successHtml() {
+        String openApp = loginUrl();
         return new StringBuilder()
                 .append("<html><head>")
                 .append("<meta charset='UTF-8'/>")
+                .append("<meta name='viewport' content='width=device-width, initial-scale=1'/>")
                 .append("<title>Hesap Aktifleştirildi</title>")
                 .append("<style>")
-                .append("body { margin:0; font-family: Graphik-Light-Web, sans-serif; ")
-                .append("background-color:#1e242b; color:#ffffff; ")
-                .append("display:flex; justify-content:center; align-items:center; height:100vh; }")
-                .append(".card { background:#2a2f38; padding:40px; border-radius:16px; ")
-                .append("width:420px; text-align:center; box-shadow:0 4px 20px rgba(0,0,0,0.4); }")
-                .append("h2 { color:#fbc401; font-weight:400; margin-bottom:20px; }")
-                .append("p { color:#aaa; font-size:1.1rem; margin-bottom:28px; }")
-                .append("a { display:inline-block; background:#fbc401; color:#000; ")
-                .append("padding:12px 20px; border-radius:8px; text-decoration:none; font-size:1rem; }")
-                .append("a:hover { background:#e0a800; }")
+                .append("body { margin:0; font-family: system-ui, sans-serif; ")
+                .append("background-color:#1a120b; color:#f3e6d8; ")
+                .append("display:flex; justify-content:center; align-items:center; min-height:100vh; }")
+                .append(".card { background:#241910; padding:40px; border-radius:16px; ")
+                .append("width:min(420px, 92vw); text-align:center; border:1px solid #3a2f26; }")
+                .append("h2 { color:#d4a574; font-family:Georgia,serif; font-weight:600; margin-bottom:20px; }")
+                .append("p { color:#b9a894; font-size:1.05rem; margin-bottom:28px; }")
+                .append("a { display:inline-block; background:#d4a574; color:#1a120b; ")
+                .append("padding:12px 20px; border-radius:8px; text-decoration:none; font-size:1rem; font-weight:600; }")
                 .append("</style>")
+                .append("<script>setTimeout(function(){location.href='").append(openApp).append("';},400);</script>")
                 .append("</head><body>")
                 .append("<div class='card'>")
                 .append("<h2>Hesabınız Aktifleştirildi</h2>")
-                .append("<p>Artık giriş yapabilirsiniz.</p>")
-                .append("<a href='").append(loginUrl()).append("'>Giriş Yap</a>")
+                .append("<p>OLDB uygulamasından giriş yapabilirsiniz.</p>")
+                .append("<a href='").append(openApp).append("'>Uygulamayı aç</a>")
                 .append("</div>")
                 .append("</body></html>")
                 .toString();

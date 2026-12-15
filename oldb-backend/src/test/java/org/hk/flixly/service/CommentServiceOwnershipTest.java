@@ -33,6 +33,8 @@ class CommentServiceOwnershipTest {
     @Mock ActivityRepository activityRepository;
     @Mock NotificationService notificationService;
     @Mock GamificationService gamificationService;
+    @Mock UserBlockService userBlockService;
+    @Mock ContentFilter contentFilter;
 
     private CommentService commentService;
 
@@ -46,7 +48,9 @@ class CommentServiceOwnershipTest {
                 authorRepository,
                 activityRepository,
                 notificationService,
-                gamificationService
+                gamificationService,
+                userBlockService,
+                contentFilter
         );
     }
 

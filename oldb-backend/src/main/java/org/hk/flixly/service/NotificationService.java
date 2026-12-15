@@ -25,21 +25,26 @@ public class NotificationService {
     private final UserRepository userRepository;
     private final BookRepository bookRepository;
     private final UserBookMapRepository userBookMapRepository;
+    private final UserBlockService userBlockService;
 
     public NotificationService(
             NotificationRepository notificationRepository,
             UserRepository userRepository,
             BookRepository bookRepository,
-            UserBookMapRepository userBookMapRepository) {
+            UserBookMapRepository userBookMapRepository,
+            UserBlockService userBlockService) {
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
         this.bookRepository = bookRepository;
         this.userBookMapRepository = userBookMapRepository;
+        this.userBlockService = userBlockService;
     }
 
     public List<NotificationDto> list(Long userId, int limit) {
         int lim = Math.min(Math.max(limit, 1), 50);
+        var blocked = userBlockService.blockedPairIds(userId);
         return notificationRepository.findRecentByUserId(userId, lim).stream()
+                .filter(n -> n.getActorId() == null || !blocked.contains(n.getActorId()))
                 .map(this::toDto)
                 .toList();
     }
@@ -70,6 +75,7 @@ public class NotificationService {
     @Transactional
     public void notifyFollow(Long followerId, Long followingId) {
         if (followerId.equals(followingId)) return;
+        if (userBlockService.isBlockedEitherWay(followerId, followingId)) return;
         UserEntity actor = userRepository.findById(followerId.intValue()).orElse(null);
         if (actor == null) return;
         notificationRepository.save(NotificationEntity.builder()
@@ -86,6 +92,7 @@ public class NotificationService {
     @Transactional
     public void notifyCommentLike(Long actorId, Long commentOwnerId, Long commentId, Long bookIdIfAny) {
         if (actorId.equals(commentOwnerId)) return;
+        if (userBlockService.isBlockedEitherWay(actorId, commentOwnerId)) return;
         UserEntity actor = userRepository.findById(actorId.intValue()).orElse(null);
         if (actor == null) return;
         String link = bookIdIfAny != null
@@ -121,6 +128,7 @@ public class NotificationService {
         LocalDateTime since = LocalDate.now().atStartOfDay();
         for (Long recipientId : recipientIds) {
             if (recipientId.equals(actorId)) continue;
+            if (userBlockService.isBlockedEitherWay(actorId, recipientId)) continue;
             // Rate limit: 1 per book per user per day
             if (notificationRepository.findRecentWeeklyPick(
                     recipientId, NotificationType.WEEKLY_PICK_COMMENT, bookId, since).isPresent()) {
@@ -157,6 +165,7 @@ public class NotificationService {
         LocalDateTime since = LocalDate.now().atStartOfDay();
         for (Long recipientId : onReadlist) {
             if (recipientId.equals(actorId)) continue;
+            if (userBlockService.isBlockedEitherWay(actorId, recipientId)) continue;
 
             var existing = notificationRepository.findOpenSameBook(
                     recipientId, NotificationType.SAME_BOOK, bookId, since);

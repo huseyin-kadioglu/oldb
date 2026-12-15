@@ -39,4 +39,5 @@ uploads/
 .env
 .env.*
 !.env.example
+!.env.prod.example
 application-local.properties

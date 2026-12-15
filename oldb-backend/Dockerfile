@@ -1,14 +1,18 @@
-# Temel imaj
-FROM eclipse-temurin:17-jdk-alpine
+# Multi-stage production image for OLDB API
+FROM maven:3.9.9-eclipse-temurin-17-alpine AS build
+WORKDIR /src
+COPY pom.xml .
+COPY src ./src
+RUN mvn -q -DskipTests package
 
-# Çalışma dizini oluştur
+FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
-
-# Maven ile derlenmiş jar dosyasını kopyala (örneğin: target/app.jar)
-COPY target/*.jar app.jar
-
-# Port tanımla (Spring Boot default 8080)
+RUN apk add --no-cache curl \
+  && addgroup -S oldb && adduser -S oldb -G oldb \
+  && mkdir -p /var/oldb/uploads \
+  && chown -R oldb:oldb /var/oldb
+COPY --from=build /src/target/*.jar /app/app.jar
+USER oldb
 EXPOSE 8080
-
-# Uygulamayı başlat
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENV SPRING_PROFILES_ACTIVE=prod
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-jar", "/app/app.jar"]

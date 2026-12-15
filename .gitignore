@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+!.env.prod.example
+*.enc
+*.dump
+.DS_Store

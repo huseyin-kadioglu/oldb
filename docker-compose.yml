@@ -1,10 +1,9 @@
-version: '3.8'
-
+# Local development Postgres only. Prefer docker-compose.prod.yml for VPS.
 services:
   db:
-    image: postgres:latest
-    container_name: my_postgres
-    restart: always
+    image: postgres:16
+    container_name: oldb_postgres_local
+    restart: unless-stopped
     environment:
       POSTGRES_USER: myuser
       POSTGRES_PASSWORD: mypassword

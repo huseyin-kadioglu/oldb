@@ -44,6 +44,8 @@ public final class SecurityPaths {
             "/profile/*/read-checkins",
             "/activity/recent",
             "/activity/follow/*/stats",
+            "/activity/follow/*/followers",
+            "/activity/follow/*/following",
             "/actuator/health",
             "/actuator/info"
     };

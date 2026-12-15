@@ -46,6 +46,8 @@ class AccountDeletionServiceTest {
     @Mock ProfileFeaturedBookRepository profileFeaturedBookRepository;
     @Mock ProfileShowcaseRepository profileShowcaseRepository;
     @Mock ProfileShowcaseBookRepository profileShowcaseBookRepository;
+    @Mock UserBlockRepository userBlockRepository;
+    @Mock ContentReportRepository contentReportRepository;
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     private AccountDeletionService service;
@@ -74,7 +76,9 @@ class AccountDeletionServiceTest {
                 userLoginDayRepository,
                 profileFeaturedBookRepository,
                 profileShowcaseRepository,
-                profileShowcaseBookRepository
+                profileShowcaseBookRepository,
+                userBlockRepository,
+                contentReportRepository
         );
     }
 
@@ -96,6 +100,10 @@ class AccountDeletionServiceTest {
         verify(commentRepository).deleteByUserId(5L);
         verify(userBookMapRepository).deleteByUserId(5L);
         verify(activityRepository).deleteByUserId(5L);
+        verify(userBlockRepository).deleteByBlockerId(5L);
+        verify(userBlockRepository).deleteByBlockedId(5L);
+        verify(contentReportRepository).deleteByReporterId(5L);
+        verify(contentReportRepository).deleteByReportedUserId(5L);
         verify(refreshTokenRepository).deleteByUserId(5L);
         verify(userRepository).delete(user);
         verify(avatarStorageService).deleteStoredFiles(any(), any());

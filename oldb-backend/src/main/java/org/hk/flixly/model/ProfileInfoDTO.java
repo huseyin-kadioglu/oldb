@@ -11,6 +11,7 @@ import java.util.List;
 @Getter
 @NoArgsConstructor
 public class ProfileInfoDTO {
+    private Long userId;
     private String username;
     private String email;
     private String bio;

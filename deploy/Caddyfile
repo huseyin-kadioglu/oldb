@@ -1,0 +1,64 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# Public edge for API + legal/static deep-link fallbacks (iOS App Store product).
+# Admin UI is NOT served here — see deploy/ADMIN_ACCESS.md.
+{$OLD_B_DOMAIN} {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle /uploads/* {
+		reverse_proxy api:8080
+	}
+
+	handle /actuator/health {
+		reverse_proxy api:8080
+	}
+
+	handle /privacy* {
+		root * /srv/static
+		rewrite * /privacy.html
+		file_server
+	}
+
+	handle /terms* {
+		root * /srv/static
+		rewrite * /terms.html
+		file_server
+	}
+
+	handle /support* {
+		root * /srv/static
+		rewrite * /support.html
+		file_server
+	}
+
+	handle /community* {
+		root * /srv/static
+		rewrite * /community-guidelines.html
+		file_server
+	}
+
+	handle /reset-password* {
+		root * /srv/static
+		rewrite * /reset-password.html
+		file_server
+	}
+
+	handle /.well-known/apple-app-site-association {
+		root * /srv/static/.well-known
+		rewrite * /apple-app-site-association
+		header Content-Type application/json
+		file_server
+	}
+
+	handle {
+		root * /srv/static
+		rewrite * /index.html
+		file_server
+	}
+}

@@ -90,6 +90,8 @@ public class SecurityConfiguration {
                                 "/comments/**",
                                 "/activity/**",
                                 "/notifications/**",
+                                "/blocks/**",
+                                "/reports/**",
                                 "/book-approvals/**",
                                 "/author-approvals/**",
                                 "/gamification/**",

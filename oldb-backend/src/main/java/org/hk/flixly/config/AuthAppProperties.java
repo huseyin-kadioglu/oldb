@@ -13,14 +13,20 @@ public class AuthAppProperties {
      */
     private String activationBaseUrl = "http://localhost:8080/api/auth/activate";
 
-    /** Where the activation success HTML "Login" button points. */
-    private String frontendLoginUrl = "http://localhost:3000/login";
+    /**
+     * Where the activation success HTML primary CTA points.
+     * Prefer an app deep link (oldb://home) — not a public web SPA login.
+     */
+    private String frontendLoginUrl = "oldb://home";
 
     /**
-     * Password-reset deep/web link template. Must contain {token}.
-     * Example: http://localhost:8081/reset-password?token={token}
+     * Password-reset link template. Must contain {token}.
+     * Prefer https://{domain}/reset-password?token={token} (universal link + web fallback).
      */
     private String passwordResetUrlTemplate = "http://localhost:8081/reset-password?token={token}";
+
+    /** Custom URL scheme used in activation success HTML (default oldb). */
+    private String appDeepLinkScheme = "oldb";
 
     /** From header for outbound mail when spring.mail.username is set. */
     private String mailFrom;
@@ -55,5 +61,13 @@ public class AuthAppProperties {
 
     public void setMailFrom(String mailFrom) {
         this.mailFrom = mailFrom;
+    }
+
+    public String getAppDeepLinkScheme() {
+        return appDeepLinkScheme;
+    }
+
+    public void setAppDeepLinkScheme(String appDeepLinkScheme) {
+        this.appDeepLinkScheme = appDeepLinkScheme;
     }
 }

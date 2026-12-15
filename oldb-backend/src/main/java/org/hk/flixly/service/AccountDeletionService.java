@@ -45,6 +45,8 @@ public class AccountDeletionService {
     private final ProfileFeaturedBookRepository profileFeaturedBookRepository;
     private final ProfileShowcaseRepository profileShowcaseRepository;
     private final ProfileShowcaseBookRepository profileShowcaseBookRepository;
+    private final UserBlockRepository userBlockRepository;
+    private final ContentReportRepository contentReportRepository;
 
     public AccountDeletionService(
             UserRepository userRepository,
@@ -68,7 +70,9 @@ public class AccountDeletionService {
             UserLoginDayRepository userLoginDayRepository,
             ProfileFeaturedBookRepository profileFeaturedBookRepository,
             ProfileShowcaseRepository profileShowcaseRepository,
-            ProfileShowcaseBookRepository profileShowcaseBookRepository
+            ProfileShowcaseBookRepository profileShowcaseBookRepository,
+            UserBlockRepository userBlockRepository,
+            ContentReportRepository contentReportRepository
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -92,6 +96,8 @@ public class AccountDeletionService {
         this.profileFeaturedBookRepository = profileFeaturedBookRepository;
         this.profileShowcaseRepository = profileShowcaseRepository;
         this.profileShowcaseBookRepository = profileShowcaseBookRepository;
+        this.userBlockRepository = userBlockRepository;
+        this.contentReportRepository = contentReportRepository;
     }
 
     @Transactional
@@ -132,6 +138,10 @@ public class AccountDeletionService {
         authorRatingRepository.deleteByUserId(userId);
         userFollowRepository.deleteByFollowerId(userId);
         userFollowRepository.deleteByFollowingId(userId);
+        userBlockRepository.deleteByBlockerId(userId);
+        userBlockRepository.deleteByBlockedId(userId);
+        contentReportRepository.deleteByReporterId(userId);
+        contentReportRepository.deleteByReportedUserId(userId);
         notificationRepository.deleteByUserId(userId);
         notificationRepository.deleteByActorId(userId);
         userBadgeEntityRepository.deleteByUserId(userId);

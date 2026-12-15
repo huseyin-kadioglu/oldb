@@ -2,9 +2,11 @@ package org.hk.flixly.controller;
 
 import org.hk.flixly.model.ActivityFeedItemDto;
 import org.hk.flixly.model.GroupedActivityPageDto;
+import org.hk.flixly.model.UserDiscoveryDto;
 import org.hk.flixly.model.UserEntity;
 import org.hk.flixly.repository.UserRepository;
 import org.hk.flixly.service.ActivityFeedService;
+import org.hk.flixly.service.UserDiscoveryService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -20,10 +22,15 @@ import java.util.Map;
 public class ActivityFeedController {
 
     private final ActivityFeedService activityFeedService;
+    private final UserDiscoveryService userDiscoveryService;
     private final UserRepository userRepository;
 
-    public ActivityFeedController(ActivityFeedService activityFeedService, UserRepository userRepository) {
+    public ActivityFeedController(
+            ActivityFeedService activityFeedService,
+            UserDiscoveryService userDiscoveryService,
+            UserRepository userRepository) {
         this.activityFeedService = activityFeedService;
+        this.userDiscoveryService = userDiscoveryService;
         this.userRepository = userRepository;
     }
 
@@ -85,6 +92,30 @@ public class ActivityFeedController {
         UserEntity target = resolveByUsername(username);
         Long viewerId = resolveUserId(userDetails);
         return activityFeedService.followStats(target.getId(), viewerId);
+    }
+
+    @GetMapping("/follow/{username}/followers")
+    public List<UserDiscoveryDto> followers(
+            @PathVariable String username,
+            @RequestParam(defaultValue = "40") int limit,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        try {
+            return userDiscoveryService.followers(username, resolveUserId(userDetails), limit);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+        }
+    }
+
+    @GetMapping("/follow/{username}/following")
+    public List<UserDiscoveryDto> followingList(
+            @PathVariable String username,
+            @RequestParam(defaultValue = "40") int limit,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        try {
+            return userDiscoveryService.following(username, resolveUserId(userDetails), limit);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+        }
     }
 
     private UserEntity requireUser(UserDetails userDetails) {

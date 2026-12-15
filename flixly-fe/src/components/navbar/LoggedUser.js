@@ -39,6 +39,7 @@ const LoggedUser = ({ onLogout }) => {
     { key: "bookApproval", url: "/bookApproval", label: "Kitap Onayla" },
     { key: "authorApproval", url: "/authorApproval", label: "Yazar Onayla" },
     { key: "profileApproval", url: "/profileApproval", label: "Kullanıcıları Yönet" },
+    { key: "reports", url: "/reports", label: "Şikâyetler" },
   ];
 
   return (

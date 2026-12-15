@@ -18,6 +18,7 @@ import AuthorApproval from "./components/pages/AuthorApproval";
 import BookApproval from "./components/pages/BookApproval";
 import CatalogEditor from "./components/pages/CatalogEditor";
 import ProfileApproval from "./components/pages/ProfileApproval";
+import ReportsModeration from "./components/pages/ReportsModeration";
 import BookContributeForm from "./components/pages/BookContributeForm";
 import SettingsView from "./components/profile/SettingsView";
 import ProfileListPage from "./components/profile/ProfileListPage";
@@ -122,6 +123,7 @@ const App = () => {
           <Route path="/authorApproval" element={<AuthorApproval />} />
           <Route path="/bookApproval" element={<BookApproval />} />
           <Route path="/profileApproval" element={<ProfileApproval />} />
+          <Route path="/reports" element={<ReportsModeration />} />
         </Routes>
       </div>
 
