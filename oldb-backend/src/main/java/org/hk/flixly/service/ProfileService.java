@@ -43,6 +43,7 @@ public class ProfileService {
     private final ProfileShowcaseService profileShowcaseService;
     private final ProfileFeaturedService profileFeaturedService;
     private final LoginStreakService loginStreakService;
+    private final RefreshTokenService refreshTokenService;
 
     public ProfileInfoDTO getProfileInfo(UserDetails userDetails) {
         UserEntity user = userRepository.findByEmail(userDetails.getUsername())
@@ -526,12 +527,19 @@ public class ProfileService {
         UserEntity user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Kullanıcı bulunamadı"));
 
+        String provider = user.getAuthProvider();
+        if (provider != null && !provider.isBlank()
+                && !"EMAIL".equalsIgnoreCase(provider.trim())) {
+            throw new IllegalArgumentException("Sosyal girişli hesaplarda şifre değiştirilemez.");
+        }
+
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
             throw new RuntimeException("Mevcut şifre hatalı");
         }
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
+        refreshTokenService.revokeAllForUser(user.getId());
     }
 
     public List<BookEntity> getBookListByStatus(String identifier, String status) {

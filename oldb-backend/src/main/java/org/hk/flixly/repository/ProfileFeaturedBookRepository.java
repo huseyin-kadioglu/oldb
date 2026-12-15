@@ -7,4 +7,6 @@ import java.util.List;
 
 public interface ProfileFeaturedBookRepository extends JpaRepository<ProfileFeaturedBookEntity, Long> {
     List<ProfileFeaturedBookEntity> findByUserIdOrderByPositionAscIdAsc(Long userId);
+
+    void deleteByUserId(Long userId);
 }

@@ -13,6 +13,8 @@ import java.util.Optional;
 public interface ActivityRepository extends JpaRepository<UserActivityEntity, Long> {
     List<UserActivityEntity> findAllByUserId(Long userId);
 
+    void deleteByUserId(Long userId);
+
     Optional<UserActivityEntity> findByUserIdAndBookIdAndStatus(Long userId, Long bookId, String status);
 
     @Query("SELECT ua.bookId, AVG(ua.rating), COUNT(ua.id) FROM UserActivityEntity ua WHERE ua.rating > 0 GROUP BY ua.bookId")

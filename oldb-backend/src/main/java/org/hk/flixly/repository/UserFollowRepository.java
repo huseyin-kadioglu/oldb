@@ -26,4 +26,8 @@ public interface UserFollowRepository extends JpaRepository<UserFollowEntity, Lo
 
     @Query("SELECT f.followingId FROM UserFollowEntity f WHERE f.followerId = :followerId")
     List<Long> findFollowingIds(@Param("followerId") Long followerId);
+
+    void deleteByFollowerId(Long followerId);
+
+    void deleteByFollowingId(Long followingId);
 }

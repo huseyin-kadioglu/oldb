@@ -14,5 +14,9 @@ public interface CommentLikeRepository extends JpaRepository<CommentLikeEntity, 
 
     void deleteByCommentIdAndUserId(Long commentId, Long userId);
 
+    void deleteByUserId(Long userId);
+
+    void deleteByCommentIdIn(Collection<Long> commentIds);
+
     List<CommentLikeEntity> findByCommentIdInOrderByIdDesc(Collection<Long> commentIds);
 }

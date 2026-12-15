@@ -12,6 +12,8 @@ import java.util.Optional;
 public interface UserBookMapRepository extends JpaRepository<UserBookMapEntity, Long> {
     List<UserBookMapEntity> findByUserId(Long userId);
 
+    void deleteByUserId(Long userId);
+
     @Query(value = """
             SELECT * FROM user_book_map
             WHERE user_id IN (:userIds)

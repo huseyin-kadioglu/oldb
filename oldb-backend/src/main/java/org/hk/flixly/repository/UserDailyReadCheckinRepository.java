@@ -17,4 +17,6 @@ public interface UserDailyReadCheckinRepository extends JpaRepository<UserDailyR
             Long userId, LocalDate fromDate);
 
     List<UserDailyReadCheckinEntity> findByUserIdOrderByCheckinDateDesc(Long userId);
+
+    void deleteByUserId(Long userId);
 }

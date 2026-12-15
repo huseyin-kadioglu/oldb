@@ -17,4 +17,8 @@ public interface ProfileShowcaseBookRepository extends JpaRepository<ProfileShow
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Transactional
     void deleteByShowcaseId(Long showcaseId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    void deleteByShowcaseIdIn(Collection<Long> showcaseIds);
 }

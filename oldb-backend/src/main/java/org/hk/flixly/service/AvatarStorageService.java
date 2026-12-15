@@ -43,6 +43,23 @@ public class AvatarStorageService {
         Files.createDirectories(this.root);
     }
 
+    /** Best-effort cleanup of avatar files referenced by stored paths. */
+    public void deleteStoredFiles(String... paths) {
+        if (paths == null) return;
+        for (String path : paths) {
+            if (path == null || path.isBlank()) continue;
+            String normalized = path.replace('\\', '/');
+            int idx = normalized.lastIndexOf('/');
+            String filename = idx >= 0 ? normalized.substring(idx + 1) : normalized;
+            if (filename.isBlank() || filename.contains("..")) continue;
+            try {
+                Files.deleteIfExists(root.resolve(filename));
+            } catch (IOException ex) {
+                // Do not fail account deletion on filesystem issues.
+            }
+        }
+    }
+
     public String store(Long userId, MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Dosya seçilmedi");

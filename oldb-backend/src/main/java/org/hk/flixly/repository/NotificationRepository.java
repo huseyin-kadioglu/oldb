@@ -25,6 +25,10 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
 
     long countByUserIdAndReadAtIsNull(Long userId);
 
+    void deleteByUserId(Long userId);
+
+    void deleteByActorId(Long actorId);
+
     Optional<NotificationEntity> findByIdAndUserId(Long id, Long userId);
 
     @Query("""

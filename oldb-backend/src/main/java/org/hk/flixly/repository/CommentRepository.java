@@ -31,6 +31,11 @@ public interface CommentRepository extends JpaRepository<CommentEntity, Long> {
 
     long countByUserId(Long userId);
 
+    void deleteByUserId(Long userId);
+
+    @Query("SELECT c.id FROM CommentEntity c WHERE c.userId = :userId")
+    List<Long> findIdsByUserId(@Param("userId") Long userId);
+
     @Query("SELECT COALESCE(SUM(c.likeCount), 0) FROM CommentEntity c WHERE c.userId = :userId")
     long sumLikesReceivedByUser(@Param("userId") Long userId);
 

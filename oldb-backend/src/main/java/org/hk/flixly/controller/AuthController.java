@@ -1,33 +1,54 @@
 package org.hk.flixly.controller;
 
+import org.hk.flixly.config.AuthAppProperties;
+import org.hk.flixly.model.ForgotPasswordRequest;
 import org.hk.flixly.model.LoginResponse;
 import org.hk.flixly.model.LoginUserDto;
+import org.hk.flixly.model.LogoutRequest;
+import org.hk.flixly.model.RefreshTokenRequest;
 import org.hk.flixly.model.RegisterUserDto;
+import org.hk.flixly.model.ResendActivationRequest;
+import org.hk.flixly.model.ResetPasswordRequest;
 import org.hk.flixly.model.SignupResponse;
-import org.hk.flixly.model.UserEntity;
+import org.hk.flixly.model.SocialLoginRequest;
+import org.hk.flixly.service.AppleSignInService;
 import org.hk.flixly.service.AuthenticationService;
-import org.hk.flixly.service.JwtService;
+import org.hk.flixly.service.PasswordResetService;
+import org.hk.flixly.service.RefreshTokenService;
+import org.hk.flixly.service.SocialTokenVerifier;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @CrossOrigin
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    // Base URL config üzerinden de gelebilir
-    private static final String FRONTEND_URL = "http://localhost:3000";
-    private static final String LOGIN_URL = FRONTEND_URL + "/login";
-    private final JwtService jwtService;
     private final AuthenticationService authenticationService;
+    private final SocialTokenVerifier socialTokenVerifier;
+    private final RefreshTokenService refreshTokenService;
+    private final PasswordResetService passwordResetService;
+    private final AuthAppProperties authAppProperties;
+    private final AppleSignInService appleSignInService;
 
     public AuthController(
-            JwtService jwtService,
-            AuthenticationService authenticationService
+            AuthenticationService authenticationService,
+            SocialTokenVerifier socialTokenVerifier,
+            RefreshTokenService refreshTokenService,
+            PasswordResetService passwordResetService,
+            AuthAppProperties authAppProperties,
+            AppleSignInService appleSignInService
     ) {
-        this.jwtService = jwtService;
         this.authenticationService = authenticationService;
+        this.socialTokenVerifier = socialTokenVerifier;
+        this.refreshTokenService = refreshTokenService;
+        this.passwordResetService = passwordResetService;
+        this.authAppProperties = authAppProperties;
+        this.appleSignInService = appleSignInService;
     }
 
     @PostMapping("/signup")
@@ -39,28 +60,74 @@ public class AuthController {
     @GetMapping(value = "/activate", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> activateUser(@RequestParam String token) {
         boolean activated = authenticationService.activateUser(token);
-
         if (activated) {
             return ResponseEntity.ok(successHtml());
-        } else {
-            return ResponseEntity.badRequest().body(errorHtml());
         }
+        return ResponseEntity.badRequest().body(errorHtml());
+    }
+
+    @PostMapping("/resend-activation")
+    public ResponseEntity<Map<String, String>> resendActivation(@RequestBody ResendActivationRequest request) {
+        String message = authenticationService.resendActivation(request != null ? request.getEmail() : null);
+        return ResponseEntity.ok(Map.of("message", message));
     }
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> authenticate(@RequestBody LoginUserDto dto) {
-        UserEntity authenticatedUser = authenticationService.authenticate(dto);
-        String jwtToken = jwtService.generateToken(authenticatedUser);
-        LoginResponse response = new LoginResponse();
-        response.setUsername(authenticatedUser.getProfilName());
-        response.setToken(jwtToken);
-        response.setExpiresIn(jwtService.getExpirationTime());
-        response.setProfileName(authenticatedUser.getProfilName());
-        response.setRole(authenticatedUser.getRole());
-        response.setAvatarUrl(authenticatedUser.getAvatarUrl());
-        response.setContributionPoint(authenticatedUser.getContributionPoint());
+        return ResponseEntity.ok(authenticationService.login(dto));
+    }
 
-        return ResponseEntity.ok(response);
+    @PostMapping("/refresh")
+    public ResponseEntity<LoginResponse> refresh(@RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok(authenticationService.refresh(request != null ? request.getRefreshToken() : null));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Map<String, String>> logout(@RequestBody(required = false) LogoutRequest request) {
+        refreshTokenService.revokeRawToken(request != null ? request.getRefreshToken() : null);
+        return ResponseEntity.ok(Map.of("message", "Çıkış yapıldı."));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, String>> forgotPassword(@RequestBody ForgotPasswordRequest request) {
+        String message = passwordResetService.requestReset(request != null ? request.getEmail() : null);
+        return ResponseEntity.ok(Map.of("message", message));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Map<String, String>> resetPassword(@RequestBody ResetPasswordRequest request) {
+        passwordResetService.resetPassword(
+                request != null ? request.getToken() : null,
+                request != null ? request.getNewPassword() : null
+        );
+        return ResponseEntity.ok(Map.of("message", "Şifreniz güncellendi. Yeni şifrenizle giriş yapabilirsiniz."));
+    }
+
+    @GetMapping("/providers")
+    public Map<String, Object> providers() {
+        return Map.of(
+                "google", socialTokenVerifier.isGoogleEnabled(),
+                "apple", socialTokenVerifier.isAppleEnabled(),
+                "appleCodeExchange", appleSignInService.isCodeExchangeConfigured()
+        );
+    }
+
+    @PostMapping("/social")
+    public ResponseEntity<?> social(@RequestBody SocialLoginRequest request) {
+        try {
+            LoginResponse response = authenticationService.socialLogin(request);
+            return ResponseEntity.ok(response);
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", ex.getMessage()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
+    private String loginUrl() {
+        String url = authAppProperties.getFrontendLoginUrl();
+        return url == null || url.isBlank() ? "http://localhost:3000/login" : url;
     }
 
     private String successHtml() {
@@ -69,27 +136,22 @@ public class AuthController {
                 .append("<meta charset='UTF-8'/>")
                 .append("<title>Hesap Aktifleştirildi</title>")
                 .append("<style>")
-                // Genel stiller
                 .append("body { margin:0; font-family: Graphik-Light-Web, sans-serif; ")
                 .append("background-color:#1e242b; color:#ffffff; ")
                 .append("display:flex; justify-content:center; align-items:center; height:100vh; }")
-                // Kart
                 .append(".card { background:#2a2f38; padding:40px; border-radius:16px; ")
                 .append("width:420px; text-align:center; box-shadow:0 4px 20px rgba(0,0,0,0.4); }")
-                // Başlık
                 .append("h2 { color:#fbc401; font-weight:400; margin-bottom:20px; }")
-                // Açıklama
                 .append("p { color:#aaa; font-size:1.1rem; margin-bottom:28px; }")
-                // Buton
                 .append("a { display:inline-block; background:#fbc401; color:#000; ")
                 .append("padding:12px 20px; border-radius:8px; text-decoration:none; font-size:1rem; }")
                 .append("a:hover { background:#e0a800; }")
                 .append("</style>")
                 .append("</head><body>")
                 .append("<div class='card'>")
-                .append("<h2>🎉 Hesabınız Aktifleştirildi</h2>")
+                .append("<h2>Hesabınız Aktifleştirildi</h2>")
                 .append("<p>Artık giriş yapabilirsiniz.</p>")
-                .append("<a href='").append(LOGIN_URL).append("'>Giriş Yap</a>")
+                .append("<a href='").append(loginUrl()).append("'>Giriş Yap</a>")
                 .append("</div>")
                 .append("</body></html>")
                 .toString();
@@ -104,22 +166,17 @@ public class AuthController {
                 .append("body { margin:0; font-family: Graphik-Light-Web, sans-serif; ")
                 .append("background-color:#1e242b; color:#ffffff; ")
                 .append("display:flex; justify-content:center; align-items:center; height:100vh; }")
-
                 .append(".card { background:#2a2f38; padding:40px; border-radius:16px; ")
                 .append("width:420px; text-align:center; box-shadow:0 4px 20px rgba(0,0,0,0.4); }")
-
                 .append("h2 { color:#ff5c5c; font-weight:400; margin-bottom:20px; }")
-
                 .append("p { color:#aaa; font-size:1.1rem; margin-bottom:10px; }")
-
                 .append("</style>")
                 .append("</head><body>")
                 .append("<div class='card'>")
-                .append("<h2>❌ Aktivasyon Başarısız</h2>")
+                .append("<h2>Aktivasyon Başarısız</h2>")
                 .append("<p>Geçersiz veya süresi dolmuş bir aktivasyon linki.</p>")
                 .append("</div>")
                 .append("</body></html>")
                 .toString();
     }
-
 }

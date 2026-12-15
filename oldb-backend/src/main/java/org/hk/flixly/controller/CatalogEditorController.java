@@ -13,6 +13,7 @@ import org.hk.flixly.service.BookService;
 import org.hk.flixly.service.CatalogGenreCatalog;
 import org.hk.flixly.service.OpenLibraryImportService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -28,6 +29,7 @@ import java.util.Map;
 @CrossOrigin
 @RestController
 @RequestMapping("/admin/catalog")
+@PreAuthorize("hasAnyRole('ADMIN','MODERATOR')")
 public class CatalogEditorController {
 
     private final AuthorService authorService;

@@ -21,4 +21,6 @@ public interface ProfileShowcaseRepository extends JpaRepository<ProfileShowcase
     boolean existsByUserIdAndType(Long userId, String type);
 
     boolean existsByUserIdAndTypeAndIdNot(Long userId, String type, Long id);
+
+    void deleteByUserId(Long userId);
 }

@@ -12,6 +12,8 @@ public interface UserRepository extends CrudRepository<UserEntity, Integer> {
 
     Optional<UserEntity> findByUsername(String username);
 
+    Optional<UserEntity> findByAuthProviderAndProviderSubject(String authProvider, String providerSubject);
+
     boolean existsByEmail(String email);
 
     boolean existsByUsername(String username);

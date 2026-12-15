@@ -1,7 +1,9 @@
 package org.hk.flixly.controller;
 
+import org.hk.flixly.model.AccountSettingsDto;
 import org.hk.flixly.model.ChangePasswordRequest;
 import org.hk.flixly.model.DailyReadCheckinDto;
+import org.hk.flixly.model.DeleteAccountRequest;
 import org.hk.flixly.model.FeaturedBookDto;
 import org.hk.flixly.model.FeaturedBooksRequest;
 import org.hk.flixly.model.FeaturedBadgeDto;
@@ -13,6 +15,7 @@ import org.hk.flixly.model.ShowcaseRequest;
 import org.hk.flixly.model.UserEntity;
 import org.hk.flixly.model.entity.BookEntity;
 import org.hk.flixly.repository.UserRepository;
+import org.hk.flixly.service.AccountDeletionService;
 import org.hk.flixly.service.DailyReadCheckinService;
 import org.hk.flixly.service.GamificationService;
 import org.hk.flixly.service.LoginStreakService;
@@ -41,6 +44,7 @@ public class ProfileSummaryController {
     private final LoginStreakService loginStreakService;
     private final GamificationService gamificationService;
     private final UserRepository userRepository;
+    private final AccountDeletionService accountDeletionService;
 
     public ProfileSummaryController(
             ProfileService profileService,
@@ -49,7 +53,8 @@ public class ProfileSummaryController {
             ProfileFeaturedService profileFeaturedService,
             LoginStreakService loginStreakService,
             GamificationService gamificationService,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            AccountDeletionService accountDeletionService) {
         this.profileService = profileService;
         this.dailyReadCheckinService = dailyReadCheckinService;
         this.profileShowcaseService = profileShowcaseService;
@@ -57,10 +62,12 @@ public class ProfileSummaryController {
         this.loginStreakService = loginStreakService;
         this.gamificationService = gamificationService;
         this.userRepository = userRepository;
+        this.accountDeletionService = accountDeletionService;
     }
 
     @GetMapping("/")
     public ProfileInfoDTO findAll(@AuthenticationPrincipal UserDetails userDetails) {
+        requireAuth(userDetails);
         return profileService.getProfileInfo(userDetails);
     }
 
@@ -239,6 +246,33 @@ public class ProfileSummaryController {
             @RequestBody ChangePasswordRequest request
     ) {
         profileService.changePassword(userDetails.getUsername(), request);
+    }
+
+    @GetMapping("/account")
+    public AccountSettingsDto accountSettings(@AuthenticationPrincipal UserDetails userDetails) {
+        UserEntity user = requireUser(userDetails);
+        String provider = user.getAuthProvider() == null || user.getAuthProvider().isBlank()
+                ? "EMAIL"
+                : user.getAuthProvider().trim().toUpperCase();
+        boolean social = "GOOGLE".equals(provider) || "APPLE".equals(provider);
+        return AccountSettingsDto.builder()
+                .email(user.getEmail())
+                .username(user.getProfilName())
+                .fullName(user.getFullName())
+                .authProvider(provider)
+                .socialAccount(social)
+                .canChangePassword(!social)
+                .build();
+    }
+
+    @DeleteMapping("/account")
+    public ResponseEntity<Map<String, String>> deleteAccount(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestBody DeleteAccountRequest request
+    ) {
+        requireAuth(userDetails);
+        accountDeletionService.deleteAccount(userDetails, request);
+        return ResponseEntity.ok(Map.of("message", "Hesabınız silindi."));
     }
 
     @GetMapping("/{username}/list/{listType}")

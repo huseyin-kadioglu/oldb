@@ -18,4 +18,6 @@ public interface UserLoginDayRepository extends JpaRepository<UserLoginDayEntity
             ORDER BY d.loginDate DESC
             """)
     List<LocalDate> findDatesDesc(@Param("userId") Long userId);
+
+    void deleteByUserId(Long userId);
 }

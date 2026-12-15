@@ -42,6 +42,21 @@ public class JwtService {
         return buildToken(extraClaims, userDetails, jwtExpiration);
     }
 
+    public String generateSocialRegistrationToken(Map<String, Object> claims) {
+        long registrationTtl = Math.min(jwtExpiration, 600_000L);
+        return Jwts.builder()
+                .setClaims(claims)
+                .setSubject("social-registration")
+                .setIssuedAt(new Date(System.currentTimeMillis()))
+                .setExpiration(new Date(System.currentTimeMillis() + registrationTtl))
+                .signWith(getSignInKey(), SignatureAlgorithm.HS256)
+                .compact();
+    }
+
+    public Claims parseTokenClaims(String token) {
+        return extractAllClaims(token);
+    }
+
     public long getExpirationTime() {
         return jwtExpiration;
     }

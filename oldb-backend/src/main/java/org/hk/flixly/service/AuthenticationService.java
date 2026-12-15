@@ -1,10 +1,14 @@
 package org.hk.flixly.service;
 
+import io.jsonwebtoken.Claims;
+import org.hk.flixly.config.AuthAppProperties;
 import org.hk.flixly.exception.SignupConflictException;
+import org.hk.flixly.model.LoginResponse;
 import org.hk.flixly.model.LoginUserDto;
 import org.hk.flixly.model.MailRequest;
 import org.hk.flixly.model.RegisterUserDto;
 import org.hk.flixly.model.SignupResponse;
+import org.hk.flixly.model.SocialLoginRequest;
 import org.hk.flixly.model.UserEntity;
 import org.hk.flixly.repository.UserRepository;
 import org.slf4j.Logger;
@@ -15,10 +19,14 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,23 +34,39 @@ import java.util.UUID;
 public class AuthenticationService {
     private static final Logger log = LoggerFactory.getLogger(AuthenticationService.class);
 
+    public static final String GENERIC_ACTIVATION_RESEND_MESSAGE =
+            "Eğer bu e-posta ile aktivasyon bekleyen bir hesap varsa, yeni bir bağlantı gönderildi.";
+
     private final UserRepository userRepository;
-
     private final BCryptPasswordEncoder passwordEncoder;
-
     private final AuthenticationManager authenticationManager;
-
     private final MailService mailService;
+    private final SocialTokenVerifier socialTokenVerifier;
+    private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
+    private final AuthAppProperties authAppProperties;
+    private final AppleSignInService appleSignInService;
 
     public AuthenticationService(
             UserRepository userRepository,
             AuthenticationManager authenticationManager,
-            BCryptPasswordEncoder passwordEncoder, MailService mailService
+            BCryptPasswordEncoder passwordEncoder,
+            MailService mailService,
+            SocialTokenVerifier socialTokenVerifier,
+            JwtService jwtService,
+            RefreshTokenService refreshTokenService,
+            AuthAppProperties authAppProperties,
+            AppleSignInService appleSignInService
     ) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.mailService = mailService;
+        this.socialTokenVerifier = socialTokenVerifier;
+        this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
+        this.authAppProperties = authAppProperties;
+        this.appleSignInService = appleSignInService;
     }
 
     public SignupResponse signup(RegisterUserDto dto) {
@@ -94,13 +118,39 @@ public class AuthenticationService {
         return SignupResponse.created();
     }
 
+    @Transactional
+    public String resendActivation(String email) {
+        if (email == null || email.isBlank()) {
+            return GENERIC_ACTIVATION_RESEND_MESSAGE;
+        }
+        Optional<UserEntity> found = userRepository.findByEmail(email.trim());
+        if (found.isEmpty()) {
+            return GENERIC_ACTIVATION_RESEND_MESSAGE;
+        }
+        UserEntity user = found.get();
+        if (user.isStatus()) {
+            return GENERIC_ACTIVATION_RESEND_MESSAGE;
+        }
+        try {
+            sendActivationEmail(user);
+        } catch (RuntimeException ex) {
+            log.warn("Aktivasyon yeniden gönderilemedi: {}", user.getEmail(), ex);
+        }
+        return GENERIC_ACTIVATION_RESEND_MESSAGE;
+    }
+
     private void sendActivationEmail(UserEntity user) {
         user.setActivationToken(UUID.randomUUID().toString());
         user.setTokenExpiry(LocalDateTime.now().plusHours(24));
         userRepository.save(user);
 
         String encodedToken = URLEncoder.encode(user.getActivationToken(), StandardCharsets.UTF_8);
-        String activationLink = "http://localhost:8080/api/auth/activate?token=" + encodedToken;
+        String base = authAppProperties.getActivationBaseUrl();
+        if (base == null || base.isBlank()) {
+            base = "http://localhost:8080/api/auth/activate";
+        }
+        String separator = base.contains("?") ? "&" : "?";
+        String activationLink = base + separator + "token=" + encodedToken;
         String mailBody = buildActivationEmail(user.getFullName(), activationLink);
 
         MailRequest emailRequest = new MailRequest();
@@ -180,5 +230,240 @@ public class AuthenticationService {
 
         return userRepository.findByEmailAndStatus(input.getEmail(), true)
                 .orElseThrow(() -> new DisabledException("Hesabınız henüz aktifleştirilmemiş. Lütfen e-postanızı kontrol edin."));
+    }
+
+    @Transactional
+    public LoginResponse login(LoginUserDto input) {
+        return toLoginResponse(authenticate(input));
+    }
+
+    @Transactional
+    public LoginResponse refresh(String rawRefreshToken) {
+        RefreshTokenService.RotatedSession rotated = refreshTokenService.rotate(rawRefreshToken);
+        return toLoginResponse(rotated.user(), rotated.refresh());
+    }
+
+    @Transactional
+    public LoginResponse socialLogin(SocialLoginRequest request) {
+        if (request.getRegistrationToken() != null && !request.getRegistrationToken().isBlank()) {
+            return completeSocialRegistration(request);
+        }
+
+        SocialTokenVerifier.VerifiedIdentity verified =
+                socialTokenVerifier.verify(request.getProvider(), request.getIdToken(), request.getNonce());
+        SocialTokenVerifier.VerifiedIdentity identity = withClientFullName(verified, request.getFullName());
+
+        Optional<UserEntity> byProvider = userRepository.findByAuthProviderAndProviderSubject(
+                identity.provider(), identity.subject());
+        if (byProvider.isPresent()) {
+            UserEntity existing = byProvider.get();
+            enrichReturningSocialUser(existing, identity);
+            userRepository.save(existing);
+            LoginResponse response = toLoginResponse(existing);
+            maybeStoreAppleCredential(existing, identity, request.getAuthorizationCode());
+            return response;
+        }
+
+        // Do NOT auto-link by email alone — ownership is provider subject only.
+        if (identity.email() != null && !identity.email().isBlank()
+                && !identity.email().endsWith("@users.oldb.local")
+                && userRepository.existsByEmail(identity.email())) {
+            throw new SignupConflictException(
+                    "EMAIL_ALREADY_REGISTERED",
+                    "Bu e-posta ile kayıtlı bir hesap var. E-posta ve şifre ile giriş yapın; hesaplar otomatik birleştirilmez."
+            );
+        }
+
+        String username = normalizeUsername(request.getUsername());
+        if (username == null) {
+            LoginResponse pending = new LoginResponse();
+            pending.setNeedsUsername(true);
+            pending.setSuggestedName(suggestDisplayName(identity));
+            pending.setEmail(identity.email());
+            pending.setRegistrationToken(issueRegistrationToken(identity, request.getAuthorizationCode()));
+            return pending;
+        }
+        return createSocialUser(identity, username, request.getAuthorizationCode());
+    }
+
+    private LoginResponse completeSocialRegistration(SocialLoginRequest request) {
+        Claims claims = jwtService.parseTokenClaims(request.getRegistrationToken());
+        if (!"social-registration".equals(claims.getSubject())
+                || !"social-registration".equals(String.valueOf(claims.get("typ")))) {
+            throw new IllegalArgumentException("Kayıt oturumu geçersiz veya süresi dolmuş.");
+        }
+        SocialTokenVerifier.VerifiedIdentity identity = new SocialTokenVerifier.VerifiedIdentity(
+                String.valueOf(claims.get("provider")),
+                String.valueOf(claims.get("subject")),
+                nullSafeClaim(claims, "email"),
+                nullSafeClaim(claims, "fullName"),
+                nullSafeClaim(claims, "avatarUrl")
+        );
+        String authorizationCode = nullSafeClaim(claims, "authorizationCode");
+        String username = normalizeUsername(request.getUsername());
+        if (username == null) {
+            throw new IllegalArgumentException("Kullanıcı adı gerekli.");
+        }
+        Optional<UserEntity> existing = userRepository.findByAuthProviderAndProviderSubject(
+                identity.provider(), identity.subject());
+        if (existing.isPresent()) {
+            return toLoginResponse(existing.get());
+        }
+        if (identity.email() != null && !identity.email().isBlank()
+                && !identity.email().endsWith("@users.oldb.local")
+                && userRepository.existsByEmail(identity.email())) {
+            throw new SignupConflictException(
+                    "EMAIL_ALREADY_REGISTERED",
+                    "Bu e-posta ile kayıtlı bir hesap var. E-posta ve şifre ile giriş yapın; hesaplar otomatik birleştirilmez."
+            );
+        }
+        return createSocialUser(identity, username, authorizationCode);
+    }
+
+    private LoginResponse createSocialUser(
+            SocialTokenVerifier.VerifiedIdentity identity,
+            String username,
+            String authorizationCode
+    ) {
+        if (userRepository.existsByUsername(username)) {
+            throw new SignupConflictException("USERNAME_TAKEN", "Bu kullanıcı adı zaten kullanılıyor.");
+        }
+        String email = identity.email();
+        if (email == null || email.isBlank()) {
+            // Apple Hide My Email may omit email after the first grant; use a stable synthetic mailbox.
+            email = identity.provider().toLowerCase(Locale.ROOT) + "." + identity.subject() + "@users.oldb.local";
+        }
+        if (userRepository.existsByEmail(email)) {
+            throw new SignupConflictException(
+                    "EMAIL_ALREADY_REGISTERED",
+                    "Bu e-posta ile kayıtlı bir hesap var. E-posta ve şifre ile giriş yapın; hesaplar otomatik birleştirilmez."
+            );
+        }
+
+        UserEntity user = new UserEntity();
+        user.setUsername(username);
+        user.setEmail(email);
+        String displayName = suggestDisplayName(identity);
+        user.setFullName(displayName != null ? displayName : username);
+        user.setRole("USER");
+        user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+        user.setStatus(true);
+        user.setAuthProvider(identity.provider());
+        user.setProviderSubject(identity.subject());
+        user.setAvatarUrl(identity.avatarUrl());
+        userRepository.save(user);
+        maybeStoreAppleCredential(user, identity, authorizationCode);
+        return toLoginResponse(user);
+    }
+
+    private void enrichReturningSocialUser(UserEntity user, SocialTokenVerifier.VerifiedIdentity identity) {
+        // Subsequent Apple logins often omit the name — never wipe an existing full name.
+        if ((user.getFullName() == null || user.getFullName().isBlank())
+                && identity.fullName() != null && !identity.fullName().isBlank()) {
+            user.setFullName(identity.fullName());
+        }
+        if (user.getAvatarUrl() == null && identity.avatarUrl() != null) {
+            user.setAvatarUrl(identity.avatarUrl());
+        }
+        if ((user.getEmail() == null || user.getEmail().endsWith("@users.oldb.local"))
+                && identity.email() != null && !identity.email().isBlank()
+                && !userRepository.existsByEmail(identity.email())) {
+            user.setEmail(identity.email());
+        }
+    }
+
+    private void maybeStoreAppleCredential(
+            UserEntity user,
+            SocialTokenVerifier.VerifiedIdentity identity,
+            String authorizationCode
+    ) {
+        if (!"APPLE".equals(identity.provider())) {
+            return;
+        }
+        appleSignInService.exchangeAndStore(user.getId(), identity.subject(), authorizationCode);
+    }
+
+    private String issueRegistrationToken(SocialTokenVerifier.VerifiedIdentity identity, String authorizationCode) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("typ", "social-registration");
+        claims.put("provider", identity.provider());
+        claims.put("subject", identity.subject());
+        claims.put("email", identity.email());
+        claims.put("fullName", identity.fullName());
+        claims.put("avatarUrl", identity.avatarUrl());
+        if (authorizationCode != null && !authorizationCode.isBlank()) {
+            claims.put("authorizationCode", authorizationCode);
+        }
+        return jwtService.generateSocialRegistrationToken(claims);
+    }
+
+    private static SocialTokenVerifier.VerifiedIdentity withClientFullName(
+            SocialTokenVerifier.VerifiedIdentity identity,
+            String clientFullName
+    ) {
+        if (clientFullName == null || clientFullName.isBlank()) {
+            return identity;
+        }
+        if (identity.fullName() != null && !identity.fullName().isBlank()) {
+            return identity;
+        }
+        return new SocialTokenVerifier.VerifiedIdentity(
+                identity.provider(),
+                identity.subject(),
+                identity.email(),
+                clientFullName.trim(),
+                identity.avatarUrl()
+        );
+    }
+
+    private static String suggestDisplayName(SocialTokenVerifier.VerifiedIdentity identity) {
+        if (identity.fullName() != null && !identity.fullName().isBlank()) {
+            return identity.fullName().trim();
+        }
+        if (identity.email() != null && identity.email().contains("@")
+                && !identity.email().endsWith("@users.oldb.local")) {
+            return identity.email().substring(0, identity.email().indexOf('@'));
+        }
+        return null;
+    }
+
+    private static String nullSafeClaim(Claims claims, String name) {
+        Object value = claims.get(name);
+        if (value == null) return null;
+        String text = String.valueOf(value);
+        return text.isBlank() || "null".equals(text) ? null : text;
+    }
+
+    private LoginResponse toLoginResponse(UserEntity user) {
+        RefreshTokenService.IssuedRefreshToken refresh = refreshTokenService.issue(user);
+        return toLoginResponse(user, refresh);
+    }
+
+    private LoginResponse toLoginResponse(UserEntity user, RefreshTokenService.IssuedRefreshToken refresh) {
+        LoginResponse response = new LoginResponse();
+        response.setToken(jwtService.generateToken(user));
+        response.setExpiresIn(jwtService.getExpirationTime());
+        response.setRefreshToken(refresh.rawToken());
+        response.setRefreshExpiresIn(refresh.expiresInMs());
+        response.setUsername(user.getProfilName());
+        response.setProfileName(user.getProfilName());
+        response.setRole(user.getRole());
+        String provider = user.getAuthProvider();
+        response.setAuthProvider(provider == null || provider.isBlank() ? "EMAIL" : provider.trim().toUpperCase(Locale.ROOT));
+        response.setAvatarUrl(user.getAvatarUrl());
+        response.setContributionPoint(user.getContributionPoint());
+        response.setNeedsUsername(false);
+        response.setEmail(user.getEmail());
+        return response;
+    }
+
+    private static String normalizeUsername(String raw) {
+        if (raw == null) return null;
+        String username = raw.trim().toLowerCase(Locale.ROOT);
+        if (username.isEmpty()) return null;
+        if (!username.matches("^[a-z0-9_]{3,24}$")) {
+            throw new IllegalArgumentException("Kullanıcı adı 3–24 karakter olmalı ve yalnızca harf, rakam, alt çizgi içermelidir.");
+        }
+        return username;
     }
 }

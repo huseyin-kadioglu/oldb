@@ -15,4 +15,6 @@ public interface UserBadgeEntityRepository extends JpaRepository<UserBadgeEntity
     boolean existsByUserIdAndBadgeCode(Long userId, String badgeCode);
 
     long countByUserId(Long userId);
+
+    void deleteByUserId(Long userId);
 }

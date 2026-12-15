@@ -6,6 +6,7 @@ import org.hk.flixly.repository.UserRepository;
 import org.hk.flixly.service.NotificationService;
 import org.hk.flixly.service.OpenLibraryImportService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +18,7 @@ import java.util.stream.StreamSupport;
 @CrossOrigin
 @RestController
 @RequestMapping("/admin")
+@PreAuthorize("hasAnyRole('ADMIN','MODERATOR')")
 public class AdminController {
 
     private final UserRepository userRepository;
@@ -39,7 +41,7 @@ public class AdminController {
     }
 
     @GetMapping("/pending-avatars")
-    public List<Map<String, Object>> getPendingAvatars(@AuthenticationPrincipal UserDetails userDetails) {
+    public List<Map<String, Object>> getPendingAvatars() {
         return StreamSupport.stream(userRepository.findAll().spliterator(), false)
                 .filter(u -> u.getPendingAvatarUrl() != null && !u.getPendingAvatarUrl().isBlank())
                 .map(u -> Map.<String, Object>of(
@@ -89,6 +91,7 @@ public class AdminController {
     }
 
     @PatchMapping("/users/{userId}/role")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> updateUserRole(
             @PathVariable Long userId,
             @RequestBody Map<String, String> body,

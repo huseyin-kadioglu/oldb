@@ -11,6 +11,8 @@ public interface AuthorRatingRepository extends JpaRepository<AuthorRatingEntity
 
     Optional<AuthorRatingEntity> findByUserIdAndAuthorId(Long userId, Long authorId);
 
+    void deleteByUserId(Long userId);
+
     @Query("SELECT AVG(ar.rating), COUNT(ar.id) FROM AuthorRatingEntity ar WHERE ar.authorId = :authorId")
     Object[] findRatingStatsByAuthorId(@Param("authorId") Long authorId);
 }
