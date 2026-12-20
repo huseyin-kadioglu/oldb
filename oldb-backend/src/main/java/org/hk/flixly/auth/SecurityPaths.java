@@ -30,6 +30,8 @@ public final class SecurityPaths {
             "/community/**",
             "/home",
             "/home/**",
+            "/discover/**",
+            "/rankings/**",
             "/gamification/badges",
             "/gamification/badges/**",
             "/gamification/challenges",

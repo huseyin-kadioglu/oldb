@@ -3,16 +3,20 @@ package org.hk.flixly.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.hk.flixly.model.IsbnLookupDto;
+import org.hk.flixly.model.OlSearchHitDto;
 import org.hk.flixly.model.entity.AuthorEntity;
 import org.hk.flixly.model.entity.BookEntity;
 import org.hk.flixly.repository.AuthorRepository;
 import org.hk.flixly.repository.BookRepository;
+import org.hk.flixly.service.catalog.CatalogFieldGuard;
+import org.hk.flixly.service.catalog.CatalogIdentifierService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -34,15 +38,23 @@ public class OpenLibraryImportService {
 
     private final BookRepository bookRepository;
     private final AuthorRepository authorRepository;
+    private final CatalogFieldGuard fieldGuard;
+    private final CatalogIdentifierService identifierService;
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
 
     @Value("${catalog.openlibrary.limit-per-query:60}")
     private int limitPerQuery;
 
-    public OpenLibraryImportService(BookRepository bookRepository, AuthorRepository authorRepository) {
+    public OpenLibraryImportService(
+            BookRepository bookRepository,
+            AuthorRepository authorRepository,
+            CatalogFieldGuard fieldGuard,
+            CatalogIdentifierService identifierService) {
         this.bookRepository = bookRepository;
         this.authorRepository = authorRepository;
+        this.fieldGuard = fieldGuard;
+        this.identifierService = identifierService;
         this.restClient = RestClient.builder()
                 .defaultHeader("User-Agent", "OLDB-BookApp/1.0 (catalog-import)")
                 .build();
@@ -99,10 +111,143 @@ public class OpenLibraryImportService {
         return new ImportResult(authorsAdded, booksAdded, booksUpdated, bookRepository.count(), authorRepository.count());
     }
 
+    /**
+     * Staff search preview — does not write. Marks hits already present by openLibraryKey / ISBN.
+     */
+    public List<OlSearchHitDto> searchPreview(String query, int limit) {
+        if (query == null || query.isBlank()) {
+            throw new IllegalArgumentException("Arama terimi gerekli.");
+        }
+        int capped = Math.max(1, Math.min(limit <= 0 ? 20 : limit, 40));
+        try {
+            String q = "q=" + URLEncoder.encode(query.trim(), StandardCharsets.UTF_8);
+            JsonNode docs = fetchSearchDocs(q, capped);
+            if (docs == null || !docs.isArray()) {
+                return List.of();
+            }
+            List<OlSearchHitDto> hits = new ArrayList<>();
+            for (JsonNode doc : docs) {
+                String workKey = text(doc, "key");
+                if (workKey == null || workKey.isBlank()) continue;
+                if (!workKey.startsWith("/works/")) {
+                    workKey = "/works/" + workKey.replace("/works/", "");
+                }
+                String title = text(doc, "title");
+                String authorName = null;
+                JsonNode names = doc.get("author_name");
+                if (names != null && names.isArray() && !names.isEmpty()) {
+                    authorName = names.get(0).asText();
+                }
+                Integer year = doc.hasNonNull("first_publish_year") ? doc.get("first_publish_year").asInt() : null;
+                String isbn = firstIsbn(doc);
+                String cover = coverUrl(doc, isbn);
+                BookEntity existing = bookRepository.findByOpenLibraryKey(workKey);
+                if (existing == null && isbn != null) {
+                    existing = bookRepository.findFirstByIsbn(isbn).orElse(null);
+                }
+                hits.add(OlSearchHitDto.builder()
+                        .workKey(workKey)
+                        .title(title)
+                        .authorName(authorName)
+                        .year(year)
+                        .coverUrl(cover)
+                        .isbn(isbn)
+                        .alreadyInCatalog(existing != null)
+                        .existingBookId(existing != null ? existing.getId() : null)
+                        .build());
+            }
+            return hits;
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("Open Library araması başarısız: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Import a single OL work. dryRun=true previews without writing (duplicate / field-guard safe).
+     */
+    public Map<String, Object> importWork(String workKey, boolean dryRun) {
+        if (workKey == null || workKey.isBlank()) {
+            throw new IllegalArgumentException("workKey gerekli.");
+        }
+        String key = workKey.trim();
+        if (!key.startsWith("/works/")) {
+            key = "/works/" + key.replace("/works/", "");
+        }
+        try {
+            // Prefer exact work-key search; plain q=/works/... does not resolve on OL Search.
+            String q = "q=" + URLEncoder.encode("key:" + key, StandardCharsets.UTF_8);
+            JsonNode docs = fetchSearchDocs(q, 5);
+            JsonNode match = null;
+            if (docs != null && docs.isArray()) {
+                for (JsonNode doc : docs) {
+                    String docKey = text(doc, "key");
+                    if (docKey == null) continue;
+                    if (!docKey.startsWith("/works/")) {
+                        docKey = "/works/" + docKey.replace("/works/", "");
+                    }
+                    if (key.equals(docKey)) {
+                        match = doc;
+                        break;
+                    }
+                }
+                if (match == null && !docs.isEmpty()) {
+                    match = docs.get(0);
+                }
+            }
+            if (match == null) {
+                throw new IllegalArgumentException("Open Library kaydı bulunamadı: " + key);
+            }
+            String title = text(match, "title");
+            String isbn = firstIsbn(match);
+            BookEntity existing = bookRepository.findByOpenLibraryKey(key);
+            if (existing == null && isbn != null) {
+                existing = bookRepository.findFirstByIsbn(isbn).orElse(null);
+            }
+            Map<String, Object> preview = new LinkedHashMap<>();
+            preview.put("workKey", key);
+            preview.put("title", title);
+            preview.put("authorName", firstAuthorName(match));
+            preview.put("isbn", isbn);
+            preview.put("coverUrl", coverUrl(match, isbn));
+            preview.put("year", match.hasNonNull("first_publish_year") ? match.get("first_publish_year").asInt() : null);
+            preview.put("alreadyInCatalog", existing != null);
+            preview.put("existingBookId", existing != null ? existing.getId() : null);
+            preview.put("dryRun", dryRun);
+            if (dryRun) {
+                preview.put("action", existing == null ? "WOULD_CREATE" : "WOULD_ENRICH");
+                return preview;
+            }
+            Result result = upsertDoc(match, new LinkedHashMap<>());
+            BookEntity saved = bookRepository.findByOpenLibraryKey(key);
+            if (saved == null && isbn != null) {
+                saved = bookRepository.findFirstByIsbn(isbn).orElse(null);
+            }
+            preview.put("action", result.bookAdded() ? "CREATED" : (result.bookUpdated() ? "UPDATED" : "NOOP"));
+            preview.put("bookId", saved != null ? saved.getId() : null);
+            preview.put("authorAdded", result.authorAdded());
+            return preview;
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("Open Library import başarısız: " + e.getMessage(), e);
+        }
+    }
+
+    private static String firstAuthorName(JsonNode doc) {
+        JsonNode names = doc.get("author_name");
+        if (names != null && names.isArray() && !names.isEmpty()) {
+            return names.get(0).asText();
+        }
+        return null;
+    }
+
     private JsonNode fetchSearchDocs(String query, int limit) throws Exception {
         String url = SEARCH + "?" + query + "&limit=" + limit
                 + "&fields=key,title,author_name,author_key,first_publish_year,cover_i,isbn,number_of_pages_median,language,edition_count,subject";
-        String body = restClient.get().uri(url).retrieve().body(String.class);
+        // URI.create avoids RestClient re-encoding already-escaped query values (e.g. key:/works/...).
+        String body = restClient.get().uri(URI.create(url)).retrieve().body(String.class);
         if (body == null || body.isBlank()) return null;
         JsonNode root = objectMapper.readTree(body);
         return root.get("docs");
@@ -161,42 +306,54 @@ public class OpenLibraryImportService {
             book.setWonNobelPrize(false);
             book.setNewRelease(year >= java.time.Year.now().getValue() - 2);
             book.setGenres(genres);
-            book.setLanguage(language);
-            bookRepository.save(book);
+            // OL Search "language" is work/original language — store as originalLanguage.
+            // Do not assume catalog listing language (e.g. Turkish edition).
+            book.setOriginalLanguage(language);
+            book.setLanguage(null);
+            book.setSource("OPEN_LIBRARY");
+            book.setSourceRef(workKey);
+            BookEntity saved = bookRepository.save(book);
+            identifierService.syncFromBook(saved);
             return new Result(wasNewAuthor, true, false);
         }
 
         boolean updated = false;
-        if (existing.getOpenLibraryKey() == null) {
+        if (fieldGuard.canImportFill(existing, CatalogFieldGuard.OPEN_LIBRARY_KEY, existing.getOpenLibraryKey())
+                && workKey != null) {
             existing.setOpenLibraryKey(workKey);
             updated = true;
         }
-        if ((existing.getCoverUrl() == null || existing.getCoverUrl().isBlank()) && cover != null) {
+        if (fieldGuard.canImportFill(existing, CatalogFieldGuard.COVER_URL, existing.getCoverUrl()) && cover != null) {
             existing.setCoverUrl(cover);
             updated = true;
         }
-        if (existing.getIsbn() == null && isbn != null) {
+        if (fieldGuard.canImportFill(existing, CatalogFieldGuard.ISBN, existing.getIsbn()) && isbn != null) {
             existing.setIsbn(isbn);
             updated = true;
         }
-        if (existing.getPageCount() == null && pages != null) {
+        if (fieldGuard.canImportFill(existing, CatalogFieldGuard.PAGE_COUNT, existing.getPageCount()) && pages != null) {
             existing.setPageCount(pages);
             updated = true;
         }
-        if (existing.getAuthorId() == null && author != null) {
+        if (fieldGuard.canImportFill(existing, CatalogFieldGuard.AUTHOR_ID, existing.getAuthorId()) && author != null) {
             existing.setAuthorId(author.getId());
             updated = true;
         }
-        if ((existing.getGenres() == null || existing.getGenres().isBlank()) && genres != null) {
+        if (fieldGuard.canImportFill(existing, CatalogFieldGuard.GENRES, existing.getGenres()) && genres != null) {
             existing.setGenres(genres);
             updated = true;
         }
-        if ((existing.getLanguage() == null || existing.getLanguage().isBlank()) && language != null) {
-            existing.setLanguage(language);
+        if (fieldGuard.canImportFill(existing, CatalogFieldGuard.ORIGINAL_LANGUAGE, existing.getOriginalLanguage())
+                && language != null) {
+            existing.setOriginalLanguage(language);
             updated = true;
         }
         if (updated) {
-            bookRepository.save(existing);
+            if (existing.getSource() == null || existing.getSource().isBlank()) {
+                existing.setSource("OPEN_LIBRARY");
+            }
+            BookEntity saved = bookRepository.save(existing);
+            identifierService.syncFromBook(saved);
         }
         return new Result(wasNewAuthor, false, updated);
     }
@@ -500,7 +657,7 @@ public class OpenLibraryImportService {
     }
 
     private JsonNode fetchJson(String url) throws Exception {
-        String body = restClient.get().uri(url).retrieve().body(String.class);
+        String body = restClient.get().uri(URI.create(url)).retrieve().body(String.class);
         if (body == null || body.isBlank()) return null;
         return objectMapper.readTree(body);
     }

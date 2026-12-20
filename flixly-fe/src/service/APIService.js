@@ -230,6 +230,49 @@ export const searchCatalogGenres = (q = "") => {
   return catalogRequest("GET", `genres${qs}`);
 };
 
+export const listBestsellerLists = () => catalogRequest("GET", "bestsellers");
+export const getBestsellerList = (id) => catalogRequest("GET", `bestsellers/${id}`);
+export const createBestsellerList = (payload) =>
+  catalogRequest("POST", "bestsellers", payload);
+export const updateBestsellerList = (id, payload) =>
+  catalogRequest("PUT", `bestsellers/${id}`, payload);
+export const replaceBestsellerItems = (id, items) =>
+  catalogRequest("PUT", `bestsellers/${id}/items`, items);
+export const publishBestsellerList = (id) =>
+  catalogRequest("POST", `bestsellers/${id}/publish`);
+export const unpublishBestsellerList = (id) =>
+  catalogRequest("POST", `bestsellers/${id}/unpublish`);
+export const getBestsellerMissingBooks = (id) =>
+  catalogRequest("GET", `bestsellers/${id}/missing-books`);
+export const listEditorialShelves = () => catalogRequest("GET", "editorial-shelves");
+export const getEditorialShelf = (id) => catalogRequest("GET", `editorial-shelves/${id}`);
+export const createEditorialShelf = (payload) =>
+  catalogRequest("POST", "editorial-shelves", payload);
+export const updateEditorialShelf = (id, payload) =>
+  catalogRequest("PUT", `editorial-shelves/${id}`, payload);
+export const replaceEditorialShelfItems = (id, items) =>
+  catalogRequest("PUT", `editorial-shelves/${id}/items`, items);
+export const publishEditorialShelf = (id) =>
+  catalogRequest("POST", `editorial-shelves/${id}/publish`);
+export const unpublishEditorialShelf = (id) =>
+  catalogRequest("POST", `editorial-shelves/${id}/unpublish`);
+export const deleteEditorialShelf = (id) =>
+  catalogRequest("DELETE", `editorial-shelves/${id}`);
+export const searchEditorialShelfBooks = (q) =>
+  catalogRequest("GET", `editorial-shelves/search-books?q=${encodeURIComponent(q || "")}`);
+
+export const deleteBestsellerList = (id) =>
+  catalogRequest("DELETE", `bestsellers/${id}`);
+
+export const listCatalogStoreLinks = (bookId) =>
+  catalogRequest("GET", `books/${bookId}/store-links`);
+export const upsertCatalogStoreLink = (bookId, payload) =>
+  catalogRequest("POST", `books/${bookId}/store-links`, payload);
+export const updateCatalogStoreLink = (linkId, payload) =>
+  catalogRequest("PUT", `store-links/${linkId}`, payload);
+export const deleteCatalogStoreLink = (linkId) =>
+  catalogRequest("DELETE", `store-links/${linkId}`);
+
 export const rejectBookApproval = async (id) => {
   const token = sessionStorage.getItem("token");
 
@@ -512,6 +555,60 @@ export const importOpenLibraryCatalog = async () => {
   const response = await axios.post(
     `${BASE_URL}admin/catalog/import-open-library`,
     {},
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  return response.data;
+};
+
+export const getAdminDashboard = async () => {
+  const token = sessionStorage.getItem("token");
+  const response = await axios.get(`${BASE_URL}admin/dashboard`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};
+
+export const searchOpenLibrary = async (q, limit = 20) => {
+  const token = sessionStorage.getItem("token");
+  const response = await axios.get(`${BASE_URL}admin/catalog/open-library/search`, {
+    params: { q, limit },
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};
+
+export const importOpenLibraryWork = async (workKey, dryRun = true) => {
+  const token = sessionStorage.getItem("token");
+  const response = await axios.post(
+    `${BASE_URL}admin/catalog/open-library/import-work`,
+    { workKey, dryRun },
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  return response.data;
+};
+
+export const getStoreLinkGaps = async (missing = "ANY", limit = 100) => {
+  const token = sessionStorage.getItem("token");
+  const response = await axios.get(`${BASE_URL}admin/catalog/store-links/gaps`, {
+    params: { missing, limit },
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};
+
+export const getAdminUsers = async () => {
+  const token = sessionStorage.getItem("token");
+  const response = await axios.get(`${BASE_URL}admin/users`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};
+
+export const updateAdminUserRole = async (userId, role) => {
+  const token = sessionStorage.getItem("token");
+  const response = await axios.patch(
+    `${BASE_URL}admin/users/${userId}/role`,
+    { role },
     { headers: { Authorization: `Bearer ${token}` } }
   );
   return response.data;

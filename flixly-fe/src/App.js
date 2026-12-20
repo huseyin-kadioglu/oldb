@@ -1,4 +1,4 @@
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import React, { useCallback, useEffect, useState } from "react";
 
 import "./App.css";
@@ -17,6 +17,7 @@ import AuthorContributeForm from "./components/author/AuthorContributeForm";
 import AuthorApproval from "./components/pages/AuthorApproval";
 import BookApproval from "./components/pages/BookApproval";
 import CatalogEditor from "./components/pages/CatalogEditor";
+import BestsellerAdmin from "./components/pages/BestsellerAdmin";
 import ProfileApproval from "./components/pages/ProfileApproval";
 import ReportsModeration from "./components/pages/ReportsModeration";
 import BookContributeForm from "./components/pages/BookContributeForm";
@@ -28,6 +29,13 @@ import BadgesPage from "./components/pages/BadgesPage";
 import ErrorDialog from "./components/common/ErrorDialog";
 import GenericMessageDialog from "./components/common/GenericMessageDialog";
 import AppToast from "./components/common/AppToast";
+import AdminLayout from "./components/admin/AdminLayout";
+import AdminDashboard from "./components/admin/AdminDashboard";
+import CatalogImportPage from "./components/admin/CatalogImportPage";
+import StoreLinksAdminPage from "./components/admin/StoreLinksAdminPage";
+import UserManagementPage from "./components/admin/UserManagementPage";
+import ApprovalsHub from "./components/admin/ApprovalsHub";
+import EditorialShelvesAdmin from "./components/admin/EditorialShelvesAdmin";
 
 const needsCatalogPath = (path) =>
   path.startsWith("/books") ||
@@ -35,8 +43,14 @@ const needsCatalogPath = (path) =>
   path.startsWith("/book/") ||
   path.startsWith("/profile/");
 
+const RedirectCatalogBook = () => {
+  const { id } = useParams();
+  return <Navigate to={`/admin/books/${id}`} replace />;
+};
+
 const App = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const [activityDialog, setActivityDialog] = useState(false);
   const [selectedBookDialog, setSelectedBookDialog] = useState(null);
   const [books, setBooks] = useState([]);
@@ -55,6 +69,9 @@ const App = () => {
   const handleToken = (nextToken) => {
     setToken(nextToken);
     sessionStorage.setItem("token", nextToken);
+    if (String(sessionStorage.getItem("userRole") || "").toUpperCase() === "ADMIN") {
+      navigate("/admin");
+    }
   };
 
   const handleDialog = (state) => {
@@ -118,12 +135,32 @@ const App = () => {
           <Route path="/author/:authorId" element={<Author />} />
           <Route path="/addAuthor" element={<AuthorContributeForm />} />
           <Route path="/bookContribute" element={<BookContributeForm />} />
-          <Route path="/catalogEditor" element={<CatalogEditor />} />
-          <Route path="/catalogEditor/books/:id" element={<CatalogEditor />} />
-          <Route path="/authorApproval" element={<AuthorApproval />} />
-          <Route path="/bookApproval" element={<BookApproval />} />
-          <Route path="/profileApproval" element={<ProfileApproval />} />
-          <Route path="/reports" element={<ReportsModeration />} />
+
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="books" element={<CatalogEditor />} />
+            <Route path="books/:id" element={<CatalogEditor />} />
+            <Route path="authors" element={<CatalogEditor />} />
+            <Route path="import" element={<CatalogImportPage />} />
+            <Route path="bestsellers" element={<BestsellerAdmin />} />
+            <Route path="shelves" element={<EditorialShelvesAdmin />} />
+            <Route path="store-links" element={<StoreLinksAdminPage />} />
+            <Route path="approvals" element={<ApprovalsHub />} />
+            <Route path="approvals/books" element={<BookApproval />} />
+            <Route path="approvals/authors" element={<AuthorApproval />} />
+            <Route path="avatars" element={<ProfileApproval />} />
+            <Route path="reports" element={<ReportsModeration />} />
+            <Route path="users" element={<UserManagementPage />} />
+          </Route>
+
+          {/* Legacy staff URLs → central admin panel */}
+          <Route path="/catalogEditor" element={<Navigate to="/admin/books" replace />} />
+          <Route path="/catalogEditor/books/:id" element={<RedirectCatalogBook />} />
+          <Route path="/bestsellersAdmin" element={<Navigate to="/admin/bestsellers" replace />} />
+          <Route path="/authorApproval" element={<Navigate to="/admin/approvals/authors" replace />} />
+          <Route path="/bookApproval" element={<Navigate to="/admin/approvals/books" replace />} />
+          <Route path="/profileApproval" element={<Navigate to="/admin/avatars" replace />} />
+          <Route path="/reports" element={<Navigate to="/admin/reports" replace />} />
         </Routes>
       </div>
 

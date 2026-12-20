@@ -76,6 +76,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, SecurityPaths.PUBLIC_PROFILE_GET).permitAll()
 
                         // Staff surfaces
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers("/admin/**").hasAnyRole("ADMIN", "MODERATOR")
                         .requestMatchers("/book-approvals/approve", "/book-approvals/reject/**").hasAnyRole("ADMIN", "MODERATOR")
                         .requestMatchers("/author-approvals/approve", "/author-approvals/reject/**").hasAnyRole("ADMIN", "MODERATOR")
@@ -107,12 +108,13 @@ public class SecurityConfiguration {
                             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
                             // AnonymousAuthenticationFilter makes role checks look like "forbidden"
                             // instead of "unauthenticated"; map that to 401 for API clients.
+                            // Use setStatus, not sendError: sendError triggers /error and can rewrite 403 to 401.
                             if (auth == null
                                     || !auth.isAuthenticated()
                                     || auth instanceof AnonymousAuthenticationToken) {
-                                response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+                                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                             } else {
-                                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                             }
                         })
                 )

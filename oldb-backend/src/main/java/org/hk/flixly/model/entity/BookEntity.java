@@ -68,9 +68,30 @@ public class BookEntity {
     @Column(length = 1000)
     private String genres;
 
-    /** ISO dil kodu (ör. tur, eng) — Open Library language */
+    /**
+     * Catalog / listing language for this row (e.g. tur for a Turkish catalog entry).
+     * Do not confuse with {@link #originalLanguage}.
+     */
     @Column(length = 16)
     private String language;
+
+    /**
+     * Language of the original work (e.g. rus for Crime and Punishment),
+     * independent of Turkish editions listed in the catalog.
+     */
+    @Column(name = "original_language", length = 16)
+    private String originalLanguage;
+
+    /** Import/source system: OPEN_LIBRARY, STAFF, PILOT_SEED, COMMUNITY */
+    @Column(length = 32)
+    private String source;
+
+    @Column(name = "source_ref", length = 128)
+    private String sourceRef;
+
+    /** Comma-separated field names locked against external overwrite */
+    @Column(name = "manually_edited_fields", columnDefinition = "TEXT")
+    private String manuallyEditedFields;
 
     @Column(name = "created_at")
     private java.time.LocalDateTime createdAt;

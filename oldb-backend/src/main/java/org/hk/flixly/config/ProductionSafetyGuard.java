@@ -1,5 +1,6 @@
 package org.hk.flixly.config;
 
+import org.hk.flixly.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +26,7 @@ public class ProductionSafetyGuard implements ApplicationRunner {
     private static final String DEV_JWT = "ZGV2LW9ubHktb2xkYi1qd3Qtc2VjcmV0LWtleS0zMi1ieXRlcyEh";
 
     private final Environment environment;
+    private final UserRepository userRepository;
 
     @Value("${security.jwt.secret-key:}")
     private String jwtSecret;
@@ -56,8 +58,9 @@ public class ProductionSafetyGuard implements ApplicationRunner {
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
 
-    public ProductionSafetyGuard(Environment environment) {
+    public ProductionSafetyGuard(Environment environment, UserRepository userRepository) {
         this.environment = environment;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -93,6 +96,16 @@ public class ProductionSafetyGuard implements ApplicationRunner {
         }
         if (isBlank(mailHost) || "localhost".equalsIgnoreCase(mailHost) || "127.0.0.1".equals(mailHost)) {
             errors.add("SPRING_MAIL_HOST must be a real SMTP host in prod");
+        }
+        String mailUser = environment.getProperty("SPRING_MAIL_USERNAME",
+                environment.getProperty("spring.mail.username", ""));
+        String mailPass = environment.getProperty("SPRING_MAIL_PASSWORD",
+                environment.getProperty("spring.mail.password", ""));
+        if (isBlank(mailUser) || isBlank(mailPass)) {
+            errors.add("SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD are required in prod");
+        }
+        if (userRepository.findByEmail("admin@oldb.local").isPresent()) {
+            errors.add("Default bootstrap admin admin@oldb.local must not exist in prod");
         }
         if (isBlank(uploadDir) || "uploads".equals(uploadDir)) {
             // warn-level only if relative default — still allow absolute path override check

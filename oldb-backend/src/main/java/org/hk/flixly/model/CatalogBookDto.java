@@ -21,6 +21,10 @@ public class CatalogBookDto {
     private String isbn;
     private String genres;
     private String language;
+    private String originalLanguage;
+    private String source;
+    private String manuallyEditedFields;
+    private String openLibraryKey;
     private String adminNotes;
     private String editorNotes;
 

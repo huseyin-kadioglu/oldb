@@ -10,6 +10,9 @@ import {
   checkCatalogDuplicates,
   lookupCatalogIsbn,
   searchCatalogGenres,
+  listCatalogStoreLinks,
+  upsertCatalogStoreLink,
+  deleteCatalogStoreLink,
   isStaffRole,
 } from "../../service/APIService";
 import GenericMessageDialog from "../common/GenericMessageDialog";
@@ -98,6 +101,14 @@ const CatalogEditor = () => {
   const [dialog, setDialog] = useState({ open: false, title: "", message: "" });
   const [lastSavedBookId, setLastSavedBookId] = useState(null);
   const [audit, setAudit] = useState(null);
+  const [storeLinks, setStoreLinks] = useState([]);
+  const [storeForm, setStoreForm] = useState({
+    storeCode: "AMAZON_TR",
+    productUrl: "",
+    isbn: "",
+    active: true,
+  });
+  const [savingStore, setSavingStore] = useState(false);
 
   const loadAuthors = () => {
     getAuthors()
@@ -144,6 +155,10 @@ const CatalogEditor = () => {
           setSelectedAuthor({ id: data.authorId, name: data.authorName || "" });
         }
         setStep(2);
+        return listCatalogStoreLinks(editId);
+      })
+      .then((storeData) => {
+        if (storeData?.links) setStoreLinks(storeData.links);
       })
       .catch((err) => {
         setDialog({
@@ -413,7 +428,7 @@ const CatalogEditor = () => {
           <button
             type="button"
             className="ce-link-btn"
-            onClick={() => navigate("/catalogEditor")}
+            onClick={() => navigate("/admin/books")}
           >
             ← Yeni kitap ekle
           </button>
@@ -498,6 +513,7 @@ const CatalogEditor = () => {
                     onChange={(e) =>
                       setNewAuthor({ ...newAuthor, portrait: e.target.value })
                     }
+                    helperText="HTTPS görsel URL. Ayrı lisans alanı yok — kaynak/lisans için admin notu kullanın."
                     sx={inputSx}
                     fullWidth
                   />
@@ -687,7 +703,7 @@ const CatalogEditor = () => {
                         <button
                           type="button"
                           className="ce-link-btn"
-                          onClick={() => navigate(`/catalogEditor/books/${m.id}`)}
+                          onClick={() => navigate(`/admin/books/${m.id}`)}
                         >
                           {m.title}
                         </button>
@@ -743,9 +759,22 @@ const CatalogEditor = () => {
                   label="Kapak URL"
                   value={book.coverUrl}
                   onChange={setBookField("coverUrl")}
+                  helperText="HTTPS kapak URL (Open Library / yayınevi). Modelde ayrı lisans alanı yok; kaynak için admin notu yeterli."
                   sx={inputSx}
                   fullWidth
                 />
+                {book.coverUrl ? (
+                  <div className="ce-cover-preview" style={{ marginTop: 8 }}>
+                    <img
+                      src={book.coverUrl}
+                      alt=""
+                      style={{ maxHeight: 120, borderRadius: 6, border: "1px solid rgba(255,255,255,0.12)" }}
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                    />
+                  </div>
+                ) : null}
                 <TextField
                   label="Açıklama"
                   value={book.description}
@@ -837,6 +866,144 @@ const CatalogEditor = () => {
                   </div>
                 )}
               </div>
+
+              {isEdit && (
+                <div className="ce-section">
+                  <h2 className="ce-section-title">Mağaza bağlantıları</h2>
+                  <p className="ce-sub">
+                    Amazon Türkiye ve Kitapyurdu. Yalnızca HTTPS ve izinli alan adları.
+                    Arama sayfası kaydedilmez.
+                  </p>
+                  <div className="ce-grid">
+                    <a
+                      className="ce-link-btn"
+                      href={`https://www.amazon.com.tr/s?k=${encodeURIComponent(book.title || "")}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Amazon’da ara
+                    </a>
+                    <a
+                      className="ce-link-btn"
+                      href={`https://www.kitapyurdu.com/index.php?route=product/search&filter_name=${encodeURIComponent(book.title || "")}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Kitapyurdu’da ara
+                    </a>
+                  </div>
+                  {storeLinks.length === 0 ? (
+                    <p className="ce-sub">Henüz bağlantı yok.</p>
+                  ) : (
+                    <ul className="ce-dup-list">
+                      {storeLinks.map((link) => (
+                        <li key={link.id}>
+                          {link.storeName || link.storeCode}
+                          {link.asin ? ` · ASIN ${link.asin}` : ""}
+                          {link.isbn ? ` · ISBN ${link.isbn}` : ""}
+                          {link.active ? "" : " (pasif)"} —{" "}
+                          <a href={link.productUrl} target="_blank" rel="noreferrer">
+                            URL
+                          </a>{" "}
+                          <button
+                            type="button"
+                            className="ce-link-btn"
+                            onClick={() =>
+                              setStoreForm({
+                                storeCode: link.storeCode || "AMAZON_TR",
+                                productUrl: link.productUrl || "",
+                                isbn: link.isbn || "",
+                                active: !!link.active,
+                              })
+                            }
+                          >
+                            Düzenle
+                          </button>{" "}
+                          <button
+                            type="button"
+                            className="ce-link-btn"
+                            onClick={async () => {
+                              await deleteCatalogStoreLink(link.id);
+                              const data = await listCatalogStoreLinks(editId);
+                              setStoreLinks(data?.links || []);
+                            }}
+                          >
+                            Sil
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="ce-grid">
+                    <label>
+                      Mağaza
+                      <select
+                        value={storeForm.storeCode}
+                        onChange={(e) =>
+                          setStoreForm((f) => ({ ...f, storeCode: e.target.value }))
+                        }
+                      >
+                        <option value="AMAZON_TR">Amazon Türkiye</option>
+                        <option value="KITAPYURDU">Kitapyurdu</option>
+                      </select>
+                    </label>
+                    <label>
+                      Ürün URL
+                      <input
+                        value={storeForm.productUrl}
+                        onChange={(e) =>
+                          setStoreForm((f) => ({ ...f, productUrl: e.target.value }))
+                        }
+                        placeholder="https://..."
+                      />
+                    </label>
+                    <label>
+                      Baskı ISBN (opsiyonel)
+                      <input
+                        value={storeForm.isbn}
+                        onChange={(e) =>
+                          setStoreForm((f) => ({ ...f, isbn: e.target.value }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={storeForm.active}
+                        onChange={(e) =>
+                          setStoreForm((f) => ({ ...f, active: e.target.checked }))
+                        }
+                      />{" "}
+                      Aktif
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    className="ce-primary"
+                    disabled={savingStore}
+                    onClick={async () => {
+                      setSavingStore(true);
+                      try {
+                        await upsertCatalogStoreLink(editId, storeForm);
+                        const data = await listCatalogStoreLinks(editId);
+                        setStoreLinks(data?.links || []);
+                        setStoreForm({
+                          storeCode: "AMAZON_TR",
+                          productUrl: "",
+                          isbn: "",
+                          active: true,
+                        });
+                      } catch (err) {
+                        showError(err.message || "Bağlantı kaydedilemedi.");
+                      } finally {
+                        setSavingStore(false);
+                      }
+                    }}
+                  >
+                    {savingStore ? "Kaydediliyor…" : "Bağlantıyı kaydet"}
+                  </button>
+                </div>
+              )}
 
               {audit && (audit.updatedBy || audit.createdBy) && (
                 <p className="ce-audit">

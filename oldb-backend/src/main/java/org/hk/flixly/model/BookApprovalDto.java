@@ -33,6 +33,8 @@ public class BookApprovalDto {
 
     private String genres;
     private String language;
+    /** Original work language — distinct from catalog/listing language. */
+    private String originalLanguage;
     private String isbn;
 
     /** Haftanın kitabı başka kaydı ezecekse FE true gönderir */

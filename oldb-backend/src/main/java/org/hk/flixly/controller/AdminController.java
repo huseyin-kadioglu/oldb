@@ -1,10 +1,12 @@
 package org.hk.flixly.controller;
 
+import org.hk.flixly.model.AdminDashboardDto;
 import org.hk.flixly.model.ContentReportDto;
 import org.hk.flixly.model.ResolveReportRequest;
 import org.hk.flixly.model.UserEntity;
 import org.hk.flixly.model.enums.UserRole;
 import org.hk.flixly.repository.UserRepository;
+import org.hk.flixly.service.AdminDashboardService;
 import org.hk.flixly.service.ContentReportService;
 import org.hk.flixly.service.NotificationService;
 import org.hk.flixly.service.OpenLibraryImportService;
@@ -30,16 +32,24 @@ public class AdminController {
     private final OpenLibraryImportService openLibraryImportService;
     private final NotificationService notificationService;
     private final ContentReportService contentReportService;
+    private final AdminDashboardService adminDashboardService;
 
     public AdminController(
             UserRepository userRepository,
             OpenLibraryImportService openLibraryImportService,
             NotificationService notificationService,
-            ContentReportService contentReportService) {
+            ContentReportService contentReportService,
+            AdminDashboardService adminDashboardService) {
         this.userRepository = userRepository;
         this.openLibraryImportService = openLibraryImportService;
         this.notificationService = notificationService;
         this.contentReportService = contentReportService;
+        this.adminDashboardService = adminDashboardService;
+    }
+
+    @GetMapping("/dashboard")
+    public AdminDashboardDto dashboard() {
+        return adminDashboardService.getOverview();
     }
 
     @GetMapping("/reports")

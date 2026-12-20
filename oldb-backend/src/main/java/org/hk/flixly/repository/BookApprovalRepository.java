@@ -5,4 +5,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface BookApprovalRepository extends JpaRepository<BookApprovalEntity, Long> {
 
+    long countByStatusIgnoreCase(String status);
 }

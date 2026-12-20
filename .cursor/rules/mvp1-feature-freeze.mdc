@@ -1,0 +1,13 @@
+---
+description: MVP-1 feature freeze — no new product features until freeze is lifted
+alwaysApply: true
+---
+
+# MVP-1 feature freeze
+
+OLDB MVP-1 is feature-frozen as of the Alınacaklar (shopping list) improvement sprint.
+
+- Do **not** start new product features, screens, integrations, or experiments.
+- Allowed work only: bug fixes, regressions, security/stability, copy/i18n fixes, and explicitly requested freeze lifts.
+- Do **not** add price tracking, payments, cart checkout, affiliate activation, or new ranking/discovery surfaces unless the user lifts this freeze.
+- Prefer the existing library shelves and book-detail patterns; do not invent parallel navigation.

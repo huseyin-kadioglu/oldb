@@ -36,6 +36,14 @@ public class UserDiscoveryController {
         return userDiscoveryService.search(q, viewerId, limit);
     }
 
+    @GetMapping("/suggested")
+    public List<UserDiscoveryDto> suggested(
+            @RequestParam(defaultValue = "20") int limit,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        Long viewerId = resolveUserId(userDetails);
+        return userDiscoveryService.suggested(viewerId, limit);
+    }
+
     private Long resolveUserId(UserDetails userDetails) {
         if (userDetails == null) {
             return null;

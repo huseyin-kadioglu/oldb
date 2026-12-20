@@ -26,3 +26,13 @@ OLDB MVP-1 is an **iOS App Store** product. `flixly-fe` remains the staff toolin
 ## Roles
 
 Staff routes remain gated by `ADMIN` / `MODERATOR` JWT roles on the API (`/admin/**`, approvals, reports). Network privacy is an extra layer, not a substitute for authz.
+
+## Local panel URL
+
+1. Backend: `http://localhost:8080`
+2. Web admin (`flixly-fe`): `http://localhost:3000/admin`
+3. Local bootstrap staff login (created on API startup if missing; **disabled in prod**):
+   - email: `admin@oldb.local`
+   - password: `admin`
+
+Menu: signed-in avatar → **OLDB Admin Paneli**.

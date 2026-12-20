@@ -8,6 +8,7 @@ import org.hk.flixly.model.UserEntity;
 import org.hk.flixly.model.entity.AuthorEntity;
 import org.hk.flixly.model.entity.BookEntity;
 import org.hk.flixly.model.entity.UserBookMapEntity;
+import org.hk.flixly.model.enums.BestsellerListType;
 import org.hk.flixly.model.enums.BookActivityStatus;
 import org.hk.flixly.repository.ActivityRepository;
 import org.hk.flixly.repository.AuthorRepository;
@@ -50,6 +51,9 @@ public class HomeFeedService {
     private final UserBookMapRepository userBookMapRepository;
     private final GenrePreferenceService genrePreferenceService;
     private final CommunityService communityService;
+    private final BestsellerListService bestsellerListService;
+    private final MostReadRankingService mostReadRankingService;
+    private final EditorialShelfService editorialShelfService;
 
     public HomeFeedService(
             BookRepository bookRepository,
@@ -59,7 +63,10 @@ public class HomeFeedService {
             UserRepository userRepository,
             UserBookMapRepository userBookMapRepository,
             GenrePreferenceService genrePreferenceService,
-            CommunityService communityService) {
+            CommunityService communityService,
+            BestsellerListService bestsellerListService,
+            MostReadRankingService mostReadRankingService,
+            EditorialShelfService editorialShelfService) {
         this.bookRepository = bookRepository;
         this.authorRepository = authorRepository;
         this.activityRepository = activityRepository;
@@ -68,6 +75,9 @@ public class HomeFeedService {
         this.userBookMapRepository = userBookMapRepository;
         this.genrePreferenceService = genrePreferenceService;
         this.communityService = communityService;
+        this.bestsellerListService = bestsellerListService;
+        this.mostReadRankingService = mostReadRankingService;
+        this.editorialShelfService = editorialShelfService;
     }
 
     public HomeFeedDto getFeed() {
@@ -96,8 +106,13 @@ public class HomeFeedService {
                 .newReleases(neu)
                 .discussed(discussed)
                 .allTimeMostRead(allTime)
+                .bestsellersWeekly(bestsellerListService.publishedShelf(BestsellerListType.WEEKLY))
+                .bestsellersMonthly(bestsellerListService.publishedShelf(BestsellerListType.MONTHLY))
+                .mostReadThisMonth(mostReadRankingService.thisMonth())
+                .mostReadThisYear(mostReadRankingService.thisYear())
                 .popularReviews(popularReviews)
-                .communityStats(communityService.getStats());
+                .communityStats(communityService.getStats())
+                .editorialShelves(editorialShelfService.publishedHomeShelves());
 
         if (userId != null) {
             applyPersonalization(builder, userId);

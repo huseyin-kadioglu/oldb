@@ -38,4 +38,13 @@ public class AuthorEntity {
     /** Open Library author key, e.g. /authors/OL23919A */
     @Column(unique = true)
     private String openLibraryKey;
+
+    @Column(length = 32)
+    private String source;
+
+    @Column(name = "source_ref", length = 128)
+    private String sourceRef;
+
+    @Column(name = "manually_edited_fields", columnDefinition = "TEXT")
+    private String manuallyEditedFields;
 }

@@ -1,15 +1,29 @@
 import { useEffect, useState } from "react";
-import { getPendingAvatars, approveAvatar, rejectAvatar, resolveMediaUrl } from "../../service/APIService";
+import { useNavigate } from "react-router-dom";
+import {
+  getPendingAvatars,
+  approveAvatar,
+  rejectAvatar,
+  resolveMediaUrl,
+  isStaffRole,
+} from "../../service/APIService";
 import "./ProfileApproval.css";
 
 const ProfileApproval = () => {
+  const navigate = useNavigate();
   const [pendingList, setPendingList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState(null);
+  const allowed = isStaffRole(sessionStorage.getItem("userRole"));
 
   useEffect(() => {
+    if (!allowed) {
+      setMessage("Bu sayfa yalnızca personel içindir.");
+      setTimeout(() => navigate("/"), 1500);
+      return;
+    }
     loadPending();
-  }, []);
+  }, [allowed, navigate]);
 
   const loadPending = async () => {
     try {

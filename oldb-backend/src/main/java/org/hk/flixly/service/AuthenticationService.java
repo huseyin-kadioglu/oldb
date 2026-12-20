@@ -70,6 +70,19 @@ public class AuthenticationService {
     }
 
     public SignupResponse signup(RegisterUserDto dto) {
+        if (dto == null || dto.getEmail() == null || dto.getEmail().isBlank()) {
+            throw new IllegalArgumentException("E-posta gerekli.");
+        }
+        if (dto.getPassword() == null || dto.getPassword().length() < 8) {
+            throw new IllegalArgumentException("Şifre en az 8 karakter olmalı.");
+        }
+        String username = normalizeUsername(dto.getUsername());
+        if (username == null) {
+            throw new IllegalArgumentException("Kullanıcı adı 3–24 karakter olmalı ve yalnızca harf, rakam, alt çizgi içermelidir.");
+        }
+        dto.setUsername(username);
+        dto.setEmail(dto.getEmail().trim());
+
         Optional<UserEntity> existingByEmail = userRepository.findByEmail(dto.getEmail());
         if (existingByEmail.isPresent()) {
             UserEntity existing = existingByEmail.get();
@@ -83,8 +96,8 @@ public class AuthenticationService {
             if (dto.getFullName() != null && !dto.getFullName().isBlank()) {
                 existing.setFullName(dto.getFullName());
             }
-            sendActivationEmail(existing);
-            return SignupResponse.activationResent();
+            boolean sent = trySendActivationEmail(existing);
+            return SignupResponse.activationResent(sent);
         }
 
         Optional<UserEntity> existingByUsername = userRepository.findByUsername(dto.getUsername());
@@ -113,9 +126,9 @@ public class AuthenticationService {
         user.setTokenExpiry(LocalDateTime.now().plusHours(24));
 
         userRepository.save(user);
-        sendActivationEmail(user);
+        boolean sent = trySendActivationEmail(user);
 
-        return SignupResponse.created();
+        return SignupResponse.created(sent);
     }
 
     @Transactional
@@ -131,15 +144,33 @@ public class AuthenticationService {
         if (user.isStatus()) {
             return GENERIC_ACTIVATION_RESEND_MESSAGE;
         }
+        if (!mailService.isConfigured()) {
+            return "Aktivasyon e-postası gönderilemedi: SMTP yapılandırılmamış.";
+        }
         try {
             sendActivationEmail(user);
+            return GENERIC_ACTIVATION_RESEND_MESSAGE;
         } catch (RuntimeException ex) {
             log.warn("Aktivasyon yeniden gönderilemedi: {}", user.getEmail(), ex);
+            return "Aktivasyon e-postası gönderilemedi. Lütfen daha sonra tekrar deneyin.";
         }
-        return GENERIC_ACTIVATION_RESEND_MESSAGE;
+    }
+
+    /** @return true if mail was sent */
+    private boolean trySendActivationEmail(UserEntity user) {
+        try {
+            sendActivationEmail(user);
+            return true;
+        } catch (RuntimeException ex) {
+            log.warn("Aktivasyon maili gönderilemedi: {}", user.getEmail(), ex);
+            return false;
+        }
     }
 
     private void sendActivationEmail(UserEntity user) {
+        if (!mailService.isConfigured()) {
+            throw new IllegalStateException("SMTP yapılandırılmamış");
+        }
         user.setActivationToken(UUID.randomUUID().toString());
         user.setTokenExpiry(LocalDateTime.now().plusHours(24));
         userRepository.save(user);
@@ -158,14 +189,7 @@ public class AuthenticationService {
         emailRequest.setSubject("Hesap Aktivasyonu");
         emailRequest.setBody(mailBody);
 
-        try {
-            mailService.sendHtmlEmail(emailRequest);
-        } catch (RuntimeException ex) {
-            log.warn("Aktivasyon maili gönderilemedi: {}", user.getEmail(), ex);
-            throw new IllegalArgumentException(
-                    "Hesap kaydedildi ancak aktivasyon maili gönderilemedi. Lütfen daha sonra tekrar deneyin."
-            );
-        }
+        mailService.sendHtmlEmail(emailRequest);
     }
 
     private String buildActivationEmail(String fullName, String link) {

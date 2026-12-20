@@ -25,6 +25,10 @@ public class PasswordResetService {
     /** Generic response — never reveal whether the email exists. */
     public static final String GENERIC_FORGOT_MESSAGE =
             "Eğer bu e-posta sistemde kayıtlıysa, şifre sıfırlama bağlantısı gönderildi.";
+    public static final String SMTP_MISSING_MESSAGE =
+            "E-posta gönderilemedi: SMTP yapılandırılmamış.";
+    public static final String SEND_FAILED_MESSAGE =
+            "Şifre sıfırlama e-postası gönderilemedi. Lütfen daha sonra tekrar deneyin.";
 
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
@@ -51,6 +55,9 @@ public class PasswordResetService {
 
     @Transactional
     public String requestReset(String email) {
+        if (!mailService.isConfigured()) {
+            throw new IllegalStateException(SMTP_MISSING_MESSAGE);
+        }
         if (email == null || email.isBlank()) {
             return GENERIC_FORGOT_MESSAGE;
         }
@@ -80,7 +87,7 @@ public class PasswordResetService {
             mailService.sendHtmlEmail(mail);
         } catch (RuntimeException ex) {
             log.warn("Şifre sıfırlama maili gönderilemedi: {}", user.getEmail(), ex);
-            // Still return generic message — do not leak mail failures that imply account existence.
+            throw new IllegalStateException(SEND_FAILED_MESSAGE);
         }
         return GENERIC_FORGOT_MESSAGE;
     }

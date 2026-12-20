@@ -68,6 +68,34 @@ public class UserDiscoveryService {
     }
 
     @Transactional(readOnly = true)
+    public List<UserDiscoveryDto> suggested(Long viewerId, int limit) {
+        int capped = Math.min(Math.max(limit, 1), 30);
+        List<UserEntity> matches = userRepository.findPopularByFollowers(capped * 3);
+        Set<Long> blocked = userBlockService.blockedPairIds(viewerId);
+        List<UserDiscoveryDto> result = new ArrayList<>();
+        for (UserEntity user : matches) {
+            if (viewerId != null && viewerId.equals(user.getId())) {
+                continue;
+            }
+            if (blocked.contains(user.getId())) {
+                continue;
+            }
+            if (!user.isStatus()) {
+                continue;
+            }
+            UserDiscoveryDto dto = toDto(user, viewerId);
+            if (dto.getFollowerCount() == null || dto.getFollowerCount() <= 0) {
+                continue;
+            }
+            result.add(dto);
+            if (result.size() >= capped) {
+                break;
+            }
+        }
+        return result;
+    }
+
+    @Transactional(readOnly = true)
     public List<UserDiscoveryDto> followers(String username, Long viewerId, int limit) {
         UserEntity target = requireActiveUser(username);
         if (viewerId != null && userBlockService.isBlockedEitherWay(viewerId, target.getId())) {
@@ -141,6 +169,7 @@ public class UserDiscoveryService {
                 .profileName(profileName)
                 .avatarUrl(user.getAvatarUrl())
                 .following(following)
+                .followerCount(followRepository.countByFollowingId(user.getId()))
                 .build();
     }
 

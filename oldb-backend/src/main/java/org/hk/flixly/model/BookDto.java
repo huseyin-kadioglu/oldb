@@ -62,6 +62,8 @@ public class BookDto {
     private List<Integer> ratingDistribution;
 
     private Integer currentPage;
+    /** READLIST: Şu an okuyorum işareti (sayfa 0 olabilir) */
+    private java.time.LocalDate readingStartedAt;
 
     private String authorName;
     private String authorCountry;

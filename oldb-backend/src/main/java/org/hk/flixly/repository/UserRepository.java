@@ -46,4 +46,14 @@ public interface UserRepository extends CrudRepository<UserEntity, Integer> {
             LIMIT :limit
             """, nativeQuery = true)
     List<UserEntity> searchByUsernameOrFullName(@Param("q") String q, @Param("limit") int limit);
+
+    @Query(value = """
+            SELECT u.* FROM users u
+            LEFT JOIN user_follows f ON f.following_id = u.id
+            WHERE u.status = TRUE
+            GROUP BY u.id
+            ORDER BY COUNT(f.id) DESC, u.username ASC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<UserEntity> findPopularByFollowers(@Param("limit") int limit);
 }

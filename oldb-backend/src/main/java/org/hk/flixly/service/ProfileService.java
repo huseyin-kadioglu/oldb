@@ -184,15 +184,19 @@ public class ProfileService {
             }
         }
 
-        List<UserBookMapEntity> readlist = maps.stream()
+        // Şu an okuyorum: sayfa > 0 veya readingStartedAt set (sayfa 0 olsa bile)
+        List<UserBookMapEntity> readingNow = maps.stream()
                 .filter(m -> BookActivityStatus.READLIST.equals(m.getStatus()))
+                .filter(ProfileService::isCurrentlyReadingMap)
                 .sorted(Comparator.comparing(
                         (UserBookMapEntity m) -> m.getCurrentPage() != null && m.getCurrentPage() > 0 ? 0 : 1)
-                        .thenComparing(m -> Optional.ofNullable(m.getCurrentPage()).orElse(0), Comparator.reverseOrder()))
+                        .thenComparing(m -> Optional.ofNullable(m.getCurrentPage()).orElse(0), Comparator.reverseOrder())
+                        .thenComparing(m -> Optional.ofNullable(m.getReadingStartedAt()).orElse(LocalDate.MIN),
+                                Comparator.reverseOrder()))
                 .toList();
 
         List<ContinueReadingDto> result = new ArrayList<>();
-        for (UserBookMapEntity m : readlist) {
+        for (UserBookMapEntity m : readingNow) {
             if (result.size() >= 5) break;
             BookEntity book = books.get(m.getBookId());
             if (book == null) continue;
@@ -518,8 +522,13 @@ public class ProfileService {
                 .orElseThrow(() -> new RuntimeException("Kullanıcı bulunamadı"));
 
         String storedPath = avatarStorageService.store(userEntity.getId(), file);
-        userEntity.setAvatarUrl(storedPath);
-        userEntity.setPendingAvatarUrl(null);
+        // Staff/PRO: publish immediately. Regular users: pending until admin approve.
+        if (UserRole.bypassesContributionGates(userEntity.getRole())) {
+            userEntity.setAvatarUrl(storedPath);
+            userEntity.setPendingAvatarUrl(null);
+        } else {
+            userEntity.setPendingAvatarUrl(storedPath);
+        }
         userRepository.save(userEntity);
         return buildProfileInfo(userEntity);
     }
@@ -566,5 +575,16 @@ public class ProfileService {
                 .toList();
 
         return bookRepository.findAllById(bookIds);
+    }
+
+    /** Şu an okuyorum: sayfa ilerlemesi veya readingStartedAt (sayfa 0 ile başlama). */
+    static boolean isCurrentlyReadingMap(UserBookMapEntity m) {
+        if (m == null || !BookActivityStatus.READLIST.equals(m.getStatus())) {
+            return false;
+        }
+        if (m.getReadingStartedAt() != null) {
+            return true;
+        }
+        return m.getCurrentPage() != null && m.getCurrentPage() > 0;
     }
 }

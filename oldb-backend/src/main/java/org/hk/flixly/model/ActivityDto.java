@@ -24,4 +24,11 @@ public class ActivityDto {
     private String libraryFormat;
     /** Okuma ilerlemesi (sayfa) */
     private Integer currentPage;
+    /**
+     * READLIST ayrımı (migration yok):
+     * true  → Şu an okuyorum (readingStartedAt set edilir; sayfa 0 olabilir)
+     * false → Okuyacağım (readingStartedAt temizlenir)
+     * null  → mevcut davranış (sayfa &gt; 0 ise started)
+     */
+    private Boolean currentlyReading;
 }

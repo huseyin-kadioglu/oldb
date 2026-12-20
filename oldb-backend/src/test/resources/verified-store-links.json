@@ -1,0 +1,22 @@
+[
+  {"bookId": 10, "title": "Kürk Mantolu Madonna", "storeCode": "AMAZON_TR", "productUrl": "https://www.amazon.com.tr/K%C3%BCrk-Mantolu-Madonna-Sabahattin-Ali/dp/9750739248", "isbn": "9789750739248", "note": "Can Yayınları; title+author match on amazon.com.tr"},
+  {"bookId": 10, "title": "Kürk Mantolu Madonna", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/kurk-mantolu-madonna/12064.html", "isbn": "9789753638029", "note": "YKY; title+author match on kitapyurdu.com"},
+  {"bookId": 30, "title": "Martin Eden", "storeCode": "AMAZON_TR", "productUrl": "https://www.amazon.com.tr/Martin-Eden-Jack-London/dp/6053322121/", "isbn": "9786053322122", "note": "İş Bankası; title+author match"},
+  {"bookId": 30, "title": "Martin Eden", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/martin-eden/339231.html", "isbn": "9750721748", "note": "Can Yayınları TR edition; title+author match"},
+  {"bookId": 222, "title": "Algernon'a Çiçekler", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/algernona-cicekler/363597.html", "isbn": null, "note": "Koridor; Daniel Keyes title match"},
+  {"bookId": 1, "title": "Suç ve Ceza", "storeCode": "AMAZON_TR", "productUrl": "https://www.amazon.com.tr/Su%C3%A7-Ceza-Fyodor-Mihaylovi%C3%A7-Dostoyevski/dp/6053320439", "isbn": null, "note": "Needs live verify — placeholder skip if 404"},
+  {"bookId": 12, "title": "Kuyucaklı Yusuf", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/kuyucakli-yusuf/2321.html", "isbn": null, "note": "Likely YKY classic path — verify"},
+  {"bookId": 58, "title": "Yabancı", "storeCode": "AMAZON_TR", "productUrl": "https://www.amazon.com.tr/Yabanc%C4%B1-Albert-Camus/dp/975073260X", "isbn": null, "note": "verify"},
+  {"bookId": 75, "title": "Hayvan Çiftliği", "storeCode": "AMAZON_TR", "productUrl": "https://www.amazon.com.tr/Hayvan-%C3%87iftli%C4%9Fi-George-Orwell/dp/9750718534", "isbn": null, "note": "verify"},
+  {"bookId": 74, "title": "1984", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/1984/10987.html", "isbn": null, "note": "verify"},
+  {"bookId": 171, "title": "Gece Yarısı Kütüphanesi", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/gece-yarisi-kutuphanesi/557183.html", "isbn": null, "note": "verify Matt Haig"},
+  {"bookId": 241, "title": "Simyacı", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/simyaci/3441.html", "isbn": null, "note": "verify"},
+  {"bookId": 260, "title": "Sapiens", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/sapiens-hayvanlardan-tanrilara/357348.html", "isbn": null, "note": "verify"},
+  {"bookId": 275, "title": "Küçük Prens", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/kucuk-prens/703.html", "isbn": null, "note": "verify"},
+  {"bookId": 2, "title": "Karamazov Kardeşler", "storeCode": "AMAZON_TR", "productUrl": "https://www.amazon.com.tr/Karamazov-Karde%C5%9Fler-Fyodor-Mihaylovi%C3%A7-Dostoyevski/dp/6053323543", "isbn": null, "note": "verify"},
+  {"bookId": 31, "title": "Vahşetin Çağrısı", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/vahsetin-cagrisi/461.html", "isbn": null, "note": "verify"},
+  {"bookId": 32, "title": "Beyaz Diş", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/beyaz-dis/460.html", "isbn": null, "note": "verify"},
+  {"bookId": 18, "title": "Hamlet", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/hamlet/557.html", "isbn": null, "note": "verify"},
+  {"bookId": 19, "title": "Romeo ve Juliet", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/romeo-ve-juliet/556.html", "isbn": null, "note": "verify"},
+  {"bookId": 226, "title": "Tutunamayanlar", "storeCode": "KITAPYURDU", "productUrl": "https://www.kitapyurdu.com/kitap/tutunamayanlar/344.html", "isbn": null, "note": "verify Oğuz Atay"}
+]

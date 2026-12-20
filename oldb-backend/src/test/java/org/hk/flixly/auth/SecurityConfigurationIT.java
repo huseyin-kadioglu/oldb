@@ -29,11 +29,15 @@ class SecurityConfigurationIT {
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/auth/providers"))
                 .andExpect(status().isOk());
+        mockMvc.perform(get("/discover/collections"))
+                .andExpect(status().isOk());
     }
 
     @Test
     void adminMailAndPrivateSurfacesRejectAnonymous() throws Exception {
         mockMvc.perform(get("/admin/users"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/admin/catalog/editorial-shelves"))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(post("/send-email")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -49,6 +53,8 @@ class SecurityConfigurationIT {
     @WithMockUser(roles = "USER")
     void regularUserCannotAccessAdminOrMail() throws Exception {
         mockMvc.perform(get("/admin/users"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/catalog/editorial-shelves"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/send-email")
                         .contentType(MediaType.APPLICATION_JSON)

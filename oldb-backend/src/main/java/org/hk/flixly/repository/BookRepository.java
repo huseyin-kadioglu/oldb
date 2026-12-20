@@ -16,11 +16,16 @@ public interface BookRepository extends JpaRepository<BookEntity, Long> {
 
     BookEntity findByTitleAndPublicationYear(String title, int publicationYear);
 
+    List<BookEntity> findTop20ByTitleContainingIgnoreCaseOrderByTitleAsc(String title);
+
     BookEntity findByOpenLibraryKey(String openLibraryKey);
 
     java.util.Optional<BookEntity> findFirstByIsbn(String isbn);
 
     long countByOpenLibraryKeyIsNotNull();
+
+    @Query("select count(b) from BookEntity b where b.coverUrl is null or trim(b.coverUrl) = ''")
+    long countMissingCovers();
 
     @Query(value = """
             SELECT * FROM books
@@ -111,4 +116,13 @@ public interface BookRepository extends JpaRepository<BookEntity, Long> {
             LIMIT :limit
             """, nativeQuery = true)
     List<BookEntity> findByGenreContaining(@Param("genre") String genre, @Param("limit") int limit);
+
+    @Query(value = """
+            SELECT DISTINCT book_id FROM (
+                SELECT book_id FROM user_book_map WHERE book_id IS NOT NULL
+                UNION
+                SELECT book_id FROM user_activity WHERE book_id IS NOT NULL
+            ) linked
+            """, nativeQuery = true)
+    List<Number> findUserLinkedBookIds();
 }

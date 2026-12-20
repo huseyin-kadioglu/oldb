@@ -14,6 +14,9 @@ import org.hk.flixly.repository.ActivityRepository;
 import org.hk.flixly.repository.AuthorRepository;
 import org.hk.flixly.repository.BookRepository;
 import org.hk.flixly.repository.UserBookMapRepository;
+import org.hk.flixly.service.catalog.CatalogFieldGuard;
+import org.hk.flixly.service.catalog.CatalogIdentifierService;
+import org.hk.flixly.model.enums.CatalogMatchConfidence;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,13 +33,18 @@ public class BookService {
     private final UserBookMapRepository bookMapRepository;
     private final AuthorRepository authorRepository;
     private final ActivityRepository activityRepository;
+    private final CatalogFieldGuard fieldGuard;
+    private final CatalogIdentifierService identifierService;
 
     public BookService(BookRepository bookRepository, UserBookMapRepository bookMapRepository,
-                       AuthorRepository authorRepository, ActivityRepository activityRepository) {
+                       AuthorRepository authorRepository, ActivityRepository activityRepository,
+                       CatalogFieldGuard fieldGuard, CatalogIdentifierService identifierService) {
         this.bookRepository = bookRepository;
         this.bookMapRepository = bookMapRepository;
         this.authorRepository = authorRepository;
         this.activityRepository = activityRepository;
+        this.fieldGuard = fieldGuard;
+        this.identifierService = identifierService;
     }
 
     private static Map<Long, Set<String>> indexUserBookStatuses(List<UserBookMapEntity> maps) {
@@ -355,7 +363,10 @@ public class BookService {
         dto.setRatingDistribution(getRatingDistributionPercents(bookId));
         if (userId != null) {
             bookMapRepository.findByUserIdAndBookIdAndStatus(userId, bookId, "READLIST")
-                    .ifPresent(m -> dto.setCurrentPage(m.getCurrentPage()));
+                    .ifPresent(m -> {
+                        dto.setCurrentPage(m.getCurrentPage());
+                        dto.setReadingStartedAt(m.getReadingStartedAt());
+                    });
             if (dto.getCurrentPage() == null) {
                 bookMapRepository.findByUserIdAndBookIdAndStatus(userId, bookId, "READ")
                         .ifPresent(m -> dto.setCurrentPage(m.getCurrentPage()));
@@ -416,9 +427,14 @@ public class BookService {
             throw new IllegalStateException("Bu değişiklik başka bir katalog kaydıyla çakışıyor.");
         }
         enforceWeeklyPick(dto, bookId);
-        applyMetadata(book, dto);
+        applyMetadata(book, dto, true);
         book.setUpdatedBy(actorUsername);
-        return toCatalogDto(bookRepository.save(book));
+        if (book.getSource() == null || book.getSource().isBlank()) {
+            book.setSource("STAFF");
+        }
+        BookEntity saved = bookRepository.save(book);
+        identifierService.syncFromBook(saved);
+        return toCatalogDto(saved);
     }
 
     public CatalogBookDto getCatalogBook(Long bookId) {
@@ -504,30 +520,72 @@ public class BookService {
 
     private BookEntity persistBook(BookApprovalDto dto, String actorUsername) {
         BookEntity bookEntity = new BookEntity();
-        applyMetadata(bookEntity, dto);
+        applyMetadata(bookEntity, dto, true);
+        bookEntity.setSource("STAFF");
         bookEntity.setCreatedBy(actorUsername);
         bookEntity.setUpdatedBy(actorUsername);
-        return bookRepository.save(bookEntity);
+        BookEntity saved = bookRepository.save(bookEntity);
+        identifierService.syncFromBook(saved);
+        return saved;
     }
 
     /** Yalnızca metadata — sosyal alanlara dokunulmaz (entity'de yok). */
-    private void applyMetadata(BookEntity book, BookApprovalDto dto) {
-        book.setTitle(dto.getTitle() != null ? dto.getTitle().trim() : null);
+    private void applyMetadata(BookEntity book, BookApprovalDto dto, boolean markManual) {
+        List<String> touched = new ArrayList<>();
+        String title = dto.getTitle() != null ? dto.getTitle().trim() : null;
+        if (!Objects.equals(book.getTitle(), title)) touched.add(CatalogFieldGuard.TITLE);
+        book.setTitle(title);
+
+        if (book.getPublicationYear() != dto.getYear()) touched.add("publicationYear");
         book.setPublicationYear(dto.getYear());
-        book.setDescription(blankToNull(dto.getDescription()));
-        book.setCoverUrl(blankToNull(dto.getCoverUrl()));
+
+        String description = blankToNull(dto.getDescription());
+        if (!Objects.equals(book.getDescription(), description)) touched.add(CatalogFieldGuard.DESCRIPTION);
+        book.setDescription(description);
+
+        String cover = blankToNull(dto.getCoverUrl());
+        if (!Objects.equals(book.getCoverUrl(), cover)) touched.add(CatalogFieldGuard.COVER_URL);
+        book.setCoverUrl(cover);
+
+        if (!Objects.equals(book.getAuthorId(), dto.getAuthorId())) touched.add(CatalogFieldGuard.AUTHOR_ID);
         book.setAuthorId(dto.getAuthorId());
-        book.setOriginalTitle(blankToNull(dto.getOriginalTitle()));
+
+        String originalTitle = blankToNull(dto.getOriginalTitle());
+        if (!Objects.equals(book.getOriginalTitle(), originalTitle)) touched.add(CatalogFieldGuard.ORIGINAL_TITLE);
+        book.setOriginalTitle(originalTitle);
+
+        if (!Objects.equals(book.getPageCount(), dto.getPageCount())) touched.add(CatalogFieldGuard.PAGE_COUNT);
         book.setPageCount(dto.getPageCount());
+
         book.setEditorChoice(dto.isEditorChoice());
         book.setWeeklyPick(dto.isWeeklyPick());
         book.setNewRelease(dto.isNewRelease());
         book.setAdminNotes(blankToNull(dto.getAdminNotes()));
         book.setEditorNotes(blankToNull(dto.getEditorNotes()));
-        book.setGenres(CatalogGenreCatalog.canonicalizeCsv(dto.getGenres()));
-        book.setLanguage(blankToNull(dto.getLanguage() != null ? dto.getLanguage().trim().toLowerCase() : null));
+
+        String genres = CatalogGenreCatalog.canonicalizeCsv(dto.getGenres());
+        if (!Objects.equals(book.getGenres(), genres)) touched.add(CatalogFieldGuard.GENRES);
+        book.setGenres(genres);
+
+        String language = blankToNull(dto.getLanguage() != null ? dto.getLanguage().trim().toLowerCase() : null);
+        if (!Objects.equals(book.getLanguage(), language)) touched.add(CatalogFieldGuard.LANGUAGE);
+        book.setLanguage(language);
+
+        String originalLanguage = blankToNull(
+                dto.getOriginalLanguage() != null ? dto.getOriginalLanguage().trim().toLowerCase() : null);
+        if (!Objects.equals(book.getOriginalLanguage(), originalLanguage)) {
+            touched.add(CatalogFieldGuard.ORIGINAL_LANGUAGE);
+        }
+        book.setOriginalLanguage(originalLanguage);
+
         String isbn = CatalogGenreCatalog.normalizeIsbn(dto.getIsbn());
-        book.setIsbn(isbn.isEmpty() ? null : isbn);
+        String isbnValue = isbn.isEmpty() ? null : isbn;
+        if (!Objects.equals(book.getIsbn(), isbnValue)) touched.add(CatalogFieldGuard.ISBN);
+        book.setIsbn(isbnValue);
+
+        if (markManual && !touched.isEmpty()) {
+            fieldGuard.markBookEdited(book, touched.toArray(String[]::new));
+        }
     }
 
     private void addMatch(List<CatalogDuplicateMatchDto> matches, Set<Long> seen, BookEntity b, String reason) {
@@ -536,6 +594,7 @@ public class BookService {
         if (b.getAuthorId() != null) {
             authorName = authorRepository.findById(b.getAuthorId()).map(AuthorEntity::getName).orElse(null);
         }
+        String confidence = "isbn".equals(reason) ? CatalogMatchConfidence.EXACT : CatalogMatchConfidence.LIKELY;
         matches.add(CatalogDuplicateMatchDto.builder()
                 .id(b.getId())
                 .title(b.getTitle())
@@ -545,6 +604,7 @@ public class BookService {
                 .isbn(b.getIsbn())
                 .coverUrl(b.getCoverUrl())
                 .reason(reason)
+                .confidence(confidence)
                 .build());
     }
 
@@ -567,6 +627,10 @@ public class BookService {
                 .isbn(book.getIsbn())
                 .genres(book.getGenres())
                 .language(book.getLanguage())
+                .originalLanguage(book.getOriginalLanguage())
+                .source(book.getSource())
+                .manuallyEditedFields(book.getManuallyEditedFields())
+                .openLibraryKey(book.getOpenLibraryKey())
                 .adminNotes(book.getAdminNotes())
                 .editorNotes(book.getEditorNotes())
                 .editorChoice(book.isEditorChoice())

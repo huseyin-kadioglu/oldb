@@ -35,11 +35,7 @@ const LoggedUser = ({ onLogout }) => {
   };
 
   const adminMenuItems = [
-    { key: "catalogEditor", url: "/catalogEditor", label: "Katalog Editörü" },
-    { key: "bookApproval", url: "/bookApproval", label: "Kitap Onayla" },
-    { key: "authorApproval", url: "/authorApproval", label: "Yazar Onayla" },
-    { key: "profileApproval", url: "/profileApproval", label: "Kullanıcıları Yönet" },
-    { key: "reports", url: "/reports", label: "Şikâyetler" },
+    { key: "adminHome", url: "/admin", label: "OLDB Admin Paneli" },
   ];
 
   return (
@@ -120,9 +116,7 @@ const LoggedUser = ({ onLogout }) => {
               <AdminPanelSettingsIcon sx={{ fontSize: 14, mr: 1 }} />
               {showAdminPanel ? "Admin Paneli" : "Moderasyon"}
             </MenuItem>
-            {adminMenuItems
-              .filter((item) => showAdminPanel || item.key !== "profileApproval")
-              .map((item) => (
+            {adminMenuItems.map((item) => (
               <LoggedUserMenuItem
                 key={item.key}
                 navigateUrl={item.url}

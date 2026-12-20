@@ -1,6 +1,8 @@
 package org.hk.flixly.service;
 
 import org.hk.flixly.model.ActivityDto;
+import org.hk.flixly.model.ShoppingBulkRequest;
+import org.hk.flixly.model.ShoppingBulkResultDto;
 import org.hk.flixly.model.UserEntity;
 import org.hk.flixly.model.entity.UserActivityEntity;
 import org.hk.flixly.model.entity.UserBookMapEntity;
@@ -10,13 +12,22 @@ import org.hk.flixly.repository.UserBookMapRepository;
 import org.hk.flixly.repository.UserRepository;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class UserActivityService {
+
+    public static final String OP_TRANSFER_TO_LIBRARY = "TRANSFER_TO_LIBRARY";
+    public static final String OP_REMOVE_FROM_SHOPPING = "REMOVE_FROM_SHOPPING";
+
 
     private final ActivityRepository activityRepository;
     private final UserRepository userRepository;
@@ -99,11 +110,8 @@ public class UserActivityService {
         if (activityDto.getCurrentPage() != null) {
             map.setCurrentPage(activityDto.getCurrentPage());
         }
-        if (BookActivityStatus.READLIST.equals(status)
-                && activityDto.getCurrentPage() != null
-                && activityDto.getCurrentPage() > 0
-                && map.getReadingStartedAt() == null) {
-            map.setReadingStartedAt(LocalDate.now());
+        if (BookActivityStatus.READLIST.equals(status)) {
+            applyCurrentlyReadingFlag(map, activityDto);
         }
         userBookMapRepository.save(map);
 
@@ -118,6 +126,32 @@ public class UserActivityService {
 
     private static boolean isFinishedRead(String status) {
         return BookActivityStatus.READ.equals(status) || BookActivityStatus.COMPLETED.equals(status);
+    }
+
+    /**
+     * Okuyacağım vs Şu an okuyorum — aynı READLIST status; readingStartedAt ile ayrılır (schema migration yok).
+     */
+    private static void applyCurrentlyReadingFlag(UserBookMapEntity map, ActivityDto activityDto) {
+        Boolean flag = activityDto.getCurrentlyReading();
+        if (Boolean.TRUE.equals(flag)) {
+            if (map.getReadingStartedAt() == null) {
+                map.setReadingStartedAt(LocalDate.now());
+            }
+            return;
+        }
+        if (Boolean.FALSE.equals(flag)) {
+            map.setReadingStartedAt(null);
+            if (activityDto.getCurrentPage() == null) {
+                map.setCurrentPage(null);
+            }
+            return;
+        }
+        // Legacy: sayfa ilerlemesi varsa started işaretle
+        if (activityDto.getCurrentPage() != null
+                && activityDto.getCurrentPage() > 0
+                && map.getReadingStartedAt() == null) {
+            map.setReadingStartedAt(LocalDate.now());
+        }
     }
 
     public UserActivityEntity createActivityFromGhostMenu(ActivityDto activityDto, UserDetails userDetails) {
@@ -208,5 +242,94 @@ public class UserActivityService {
     private UserEntity getUserEntity(UserDetails userDetails) {
         return userRepository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new RuntimeException("Kullanıcı bulunamadı: " + userDetails.getUsername()));
+    }
+
+    /**
+     * Alınacaklar toplu işlemleri — tek transaction, idempotent.
+     * TRANSFER_TO_LIBRARY: LIBRARY ekler (yoksa), SHOPPING kaldırır; READ/rating/yorum/tarih dokunulmaz.
+     * REMOVE_FROM_SHOPPING: yalnızca SHOPPING kaldırır.
+     */
+    @Transactional
+    public ShoppingBulkResultDto bulkShopping(ShoppingBulkRequest request, UserDetails userDetails) {
+        UserEntity user = getUserEntity(userDetails);
+        Long userId = user.getId();
+        String operation = request.getOperation() == null
+                ? ""
+                : request.getOperation().trim().toUpperCase(Locale.ROOT);
+
+        if (!OP_TRANSFER_TO_LIBRARY.equals(operation) && !OP_REMOVE_FROM_SHOPPING.equals(operation)) {
+            throw new IllegalArgumentException(
+                    "operation TRANSFER_TO_LIBRARY veya REMOVE_FROM_SHOPPING olmalı.");
+        }
+
+        Set<Long> bookIds = new LinkedHashSet<>();
+        if (request.getBookIds() != null) {
+            for (Long id : request.getBookIds()) {
+                if (id != null && id > 0) {
+                    bookIds.add(id);
+                }
+            }
+        }
+
+        List<Long> transferred = new ArrayList<>();
+        List<Long> alreadyInLibrary = new ArrayList<>();
+        List<Long> removedFromShopping = new ArrayList<>();
+        List<Long> skipped = new ArrayList<>();
+
+        for (Long bookId : bookIds) {
+            Optional<UserBookMapEntity> shopping =
+                    userBookMapRepository.findByUserIdAndBookIdAndStatus(
+                            userId, bookId, BookActivityStatus.SHOPPING);
+
+            if (OP_REMOVE_FROM_SHOPPING.equals(operation)) {
+                if (shopping.isEmpty()) {
+                    skipped.add(bookId);
+                    continue;
+                }
+                removeActivity(shopping.get());
+                removedFromShopping.add(bookId);
+                continue;
+            }
+
+            // TRANSFER_TO_LIBRARY
+            if (shopping.isEmpty()) {
+                skipped.add(bookId);
+                continue;
+            }
+
+            Optional<UserBookMapEntity> library =
+                    userBookMapRepository.findByUserIdAndBookIdAndStatus(
+                            userId, bookId, BookActivityStatus.LIBRARY);
+            if (library.isPresent()) {
+                alreadyInLibrary.add(bookId);
+            } else {
+                // LIBRARY ekle — READ/COMPLETED/rating/yorum/tarihe dokunma
+                resolveStatusConflicts(userId, bookId, BookActivityStatus.LIBRARY);
+                addActivity(userId, bookId, BookActivityStatus.LIBRARY, null);
+                transferred.add(bookId);
+            }
+
+            // SHOPPING'i her durumda kaldır (idempotent yeniden çağrıda shopping zaten yok → skip)
+            userBookMapRepository
+                    .findByUserIdAndBookIdAndStatus(userId, bookId, BookActivityStatus.SHOPPING)
+                    .ifPresent(map -> {
+                        removeActivity(map);
+                        removedFromShopping.add(bookId);
+                    });
+        }
+
+        int succeeded = OP_REMOVE_FROM_SHOPPING.equals(operation)
+                ? removedFromShopping.size()
+                : transferred.size() + alreadyInLibrary.size();
+
+        return ShoppingBulkResultDto.builder()
+                .operation(operation)
+                .transferred(transferred)
+                .alreadyInLibrary(alreadyInLibrary)
+                .removedFromShopping(removedFromShopping)
+                .skipped(skipped)
+                .requested(bookIds.size())
+                .succeeded(succeeded)
+                .build();
     }
 }

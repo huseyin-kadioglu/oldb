@@ -22,4 +22,5 @@ public class UserDiscoveryDto {
     private String avatarUrl;
     /** Whether the authenticated viewer follows this user. */
     private Boolean following;
+    private Long followerCount;
 }

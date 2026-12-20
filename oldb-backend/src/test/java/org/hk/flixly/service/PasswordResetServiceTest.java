@@ -53,6 +53,7 @@ class PasswordResetServiceTest {
 
     @Test
     void forgotPasswordNeverRevealsMissingEmail() {
+        when(mailService.isConfigured()).thenReturn(true);
         when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
         String message = service.requestReset("missing@example.com");
         assertEquals(PasswordResetService.GENERIC_FORGOT_MESSAGE, message);
@@ -60,7 +61,31 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    void forgotPasswordWithoutSmtpDoesNotClaimSuccess() {
+        when(mailService.isConfigured()).thenReturn(false);
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.requestReset("a@example.com"));
+        assertTrue(ex.getMessage().contains("SMTP"));
+        verify(userRepository, never()).findByEmail(any());
+        verify(mailService, never()).sendHtmlEmail(any());
+    }
+
+    @Test
+    void forgotPasswordSendFailureForKnownAccountIsNotSuccess() {
+        when(mailService.isConfigured()).thenReturn(true);
+        UserEntity user = activeUser(3L);
+        when(userRepository.findByEmail("a@example.com")).thenReturn(Optional.of(user));
+        when(passwordResetTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        org.mockito.Mockito.doThrow(new RuntimeException("smtp down")).when(mailService).sendHtmlEmail(any());
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.requestReset("a@example.com"));
+        assertEquals(PasswordResetService.SEND_FAILED_MESSAGE, ex.getMessage());
+    }
+
+    @Test
     void forgotPasswordSendsMailForActiveUserWithoutLeakingDifferenceInMessage() {
+        when(mailService.isConfigured()).thenReturn(true);
         UserEntity user = activeUser(3L);
         when(userRepository.findByEmail("a@example.com")).thenReturn(Optional.of(user));
         when(passwordResetTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));

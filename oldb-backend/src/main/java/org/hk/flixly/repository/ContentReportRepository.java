@@ -18,6 +18,8 @@ public interface ContentReportRepository extends JpaRepository<ContentReportEnti
 
     List<ContentReportEntity> findByStatusOrderByCreatedAtDesc(String status);
 
+    long countByStatus(String status);
+
     void deleteByReporterId(Long reporterId);
 
     void deleteByReportedUserId(Long reportedUserId);

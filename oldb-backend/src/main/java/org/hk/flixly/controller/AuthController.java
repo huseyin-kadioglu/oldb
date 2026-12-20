@@ -69,6 +69,9 @@ public class AuthController {
     @PostMapping("/resend-activation")
     public ResponseEntity<Map<String, String>> resendActivation(@RequestBody ResendActivationRequest request) {
         String message = authenticationService.resendActivation(request != null ? request.getEmail() : null);
+        if (message != null && message.contains("gönderilemedi")) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", message));
+        }
         return ResponseEntity.ok(Map.of("message", message));
     }
 
@@ -90,8 +93,13 @@ public class AuthController {
 
     @PostMapping("/forgot-password")
     public ResponseEntity<Map<String, String>> forgotPassword(@RequestBody ForgotPasswordRequest request) {
-        String message = passwordResetService.requestReset(request != null ? request.getEmail() : null);
-        return ResponseEntity.ok(Map.of("message", message));
+        try {
+            String message = passwordResetService.requestReset(request != null ? request.getEmail() : null);
+            return ResponseEntity.ok(Map.of("message", message));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", ex.getMessage()));
+        }
     }
 
     @PostMapping("/reset-password")

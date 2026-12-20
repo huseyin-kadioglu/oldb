@@ -1,8 +1,14 @@
 package org.hk.flixly.config;
 
+import org.hk.flixly.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.mock.env.MockEnvironment;
+
+import java.util.Optional;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -60,7 +66,11 @@ class ProductionSafetyGuardTest {
     ) throws Exception {
         MockEnvironment env = new MockEnvironment();
         env.setProperty("spring.datasource.password", dbPassword);
-        ProductionSafetyGuard guard = new ProductionSafetyGuard(env);
+        env.setProperty("spring.mail.username", "noreply@example.com");
+        env.setProperty("spring.mail.password", "mail-secret");
+        UserRepository users = mock(UserRepository.class);
+        when(users.findByEmail("admin@oldb.local")).thenReturn(Optional.empty());
+        ProductionSafetyGuard guard = new ProductionSafetyGuard(env, users);
         set(guard, "jwtSecret", jwt);
         set(guard, "datasourceUrl", jdbc);
         set(guard, "ddlAuto", ddl);

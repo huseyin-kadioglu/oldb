@@ -17,4 +17,6 @@ public class CatalogDuplicateMatchDto {
     private String coverUrl;
     /** isbn | title_author | original_title_author */
     private String reason;
+    /** EXACT | LIKELY | AMBIGUOUS */
+    private String confidence;
 }

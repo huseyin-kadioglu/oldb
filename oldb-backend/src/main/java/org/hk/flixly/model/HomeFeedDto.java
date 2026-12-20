@@ -25,6 +25,14 @@ public class HomeFeedDto {
     @Builder.Default
     private List<CommunityBookDto> allTimeMostRead = new ArrayList<>();
 
+    /** Curated external bestsellers (published only). Null/empty when unpublished. */
+    private RankedShelfDto bestsellersWeekly;
+    private RankedShelfDto bestsellersMonthly;
+
+    /** OLDB-native most-read (hidden when insufficient unique readers). */
+    private RankedShelfDto mostReadThisMonth;
+    private RankedShelfDto mostReadThisYear;
+
     /** This month's top liked reviews/comments (cover + text). */
     @Builder.Default
     private List<CommunityReviewDto> popularReviews = new ArrayList<>();
@@ -48,4 +56,8 @@ public class HomeFeedDto {
 
     @Builder.Default
     private List<CommunityBookDto> becauseYouRead = new ArrayList<>();
+
+    /** Published in-window editorial shelves. Distinct from ranked bestsellers. */
+    @Builder.Default
+    private List<EditorialShelfDto> editorialShelves = new ArrayList<>();
 }
