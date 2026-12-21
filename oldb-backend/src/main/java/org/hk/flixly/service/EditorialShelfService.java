@@ -188,7 +188,20 @@ public class EditorialShelfService {
         if (q.length() < 2) {
             return List.of();
         }
-        List<BookEntity> books = bookRepository.findTop20ByTitleContainingIgnoreCaseOrderByTitleAsc(q);
+        List<BookEntity> books = new ArrayList<>(
+                bookRepository.findTop20ByTitleContainingIgnoreCaseOrderByTitleAsc(q));
+        String digits = q.replaceAll("[^0-9Xx]", "");
+        if (digits.length() >= 10) {
+            for (BookEntity match : bookRepository.findByNormalizedIsbn(digits, null)) {
+                boolean exists = books.stream().anyMatch(book -> book.getId().equals(match.getId()));
+                if (!exists) {
+                    books.add(match);
+                }
+            }
+        }
+        if (books.size() > 20) {
+            books = books.subList(0, 20);
+        }
         Map<Long, AuthorEntity> authors = loadAuthors(books);
         List<Map<String, Object>> rows = new ArrayList<>();
         for (BookEntity book : books) {
@@ -196,6 +209,7 @@ public class EditorialShelfService {
             row.put("id", book.getId());
             row.put("title", book.getTitle());
             row.put("coverUrl", book.getCoverUrl());
+            row.put("isbn", book.getIsbn());
             AuthorEntity author = book.getAuthorId() == null ? null : authors.get(book.getAuthorId());
             row.put("authorName", author != null ? author.getName() : null);
             rows.add(row);

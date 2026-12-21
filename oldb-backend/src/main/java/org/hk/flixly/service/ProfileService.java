@@ -46,14 +46,26 @@ public class ProfileService {
     private final RefreshTokenService refreshTokenService;
 
     public ProfileInfoDTO getProfileInfo(UserDetails userDetails) {
+        return getProfileInfo(userDetails, null);
+    }
+
+    public ProfileInfoDTO getProfileInfo(UserDetails userDetails, String clientDate) {
         UserEntity user = userRepository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new RuntimeException("Kullanıcı bulunamadı"));
-        return buildProfileInfo(user);
+        return buildProfileInfo(user, user, clientDate);
     }
 
     public ProfileInfoDTO getProfileInfo(String identifier, UserDetails userDetails) {
+        return getProfileInfo(identifier, userDetails, null);
+    }
+
+    public ProfileInfoDTO getProfileInfo(String identifier, UserDetails userDetails, String clientDate) {
         UserEntity user = resolveUser(identifier);
-        return buildProfileInfo(user);
+        UserEntity viewer = null;
+        if (userDetails != null && userDetails.getUsername() != null) {
+            viewer = userRepository.findByEmail(userDetails.getUsername()).orElse(null);
+        }
+        return buildProfileInfo(user, viewer, clientDate);
     }
 
     private UserEntity resolveUser(String identifier) {
@@ -66,11 +78,16 @@ public class ProfileService {
     }
 
     private ProfileInfoDTO buildProfileInfo(UserEntity userEntity) {
+        return buildProfileInfo(userEntity, userEntity, null);
+    }
+
+    private ProfileInfoDTO buildProfileInfo(UserEntity userEntity, UserEntity viewer, String clientDate) {
+        boolean own = viewer != null && viewer.getId() != null && viewer.getId().equals(userEntity.getId());
         ProfileInfoDTO response = new ProfileInfoDTO();
         response.setUserId(userEntity.getId());
         response.setUsername(userEntity.getProfilName());
         response.setProfileName(userEntity.getProfilName());
-        response.setEmail(userEntity.getEmail());
+        response.setEmail(own ? userEntity.getEmail() : null);
         response.setBio(userEntity.getBio());
         response.setLocation(userEntity.getLocation());
         response.setContributionPoint(userEntity.getContributionPoint());
@@ -78,7 +95,7 @@ public class ProfileService {
         response.setRole(role);
         response.setScoreBypass(UserRole.bypassesContributionGates(role));
         response.setAvatarUrl(userEntity.getAvatarUrl());
-        response.setPendingAvatarUrl(userEntity.getPendingAvatarUrl());
+        response.setPendingAvatarUrl(own ? userEntity.getPendingAvatarUrl() : null);
         // Avatar kimlik özelliği — herkes yükleyebilir; admin onayı gerekir
         response.setCanUploadAvatar(true);
         response.setYearlyBookGoal(userEntity.getYearlyBookGoal());
@@ -129,8 +146,8 @@ public class ProfileService {
         response.setReviews(buildReviews(userActivities, bookIdToEntityMap, authorIdToEntityMap));
         applyReadingStats(response, userActivities, bookIdToEntityMap, readBooks.size());
         response.setAverageRating(computeAverageRating(userActivities));
-        response.setReadingStreak(dailyReadCheckinService.streakForUser(userEntity.getId()));
-        response.setLoginStreak(loginStreakService.currentStreak(userEntity.getId()));
+        response.setReadingStreak(dailyReadCheckinService.streakForUser(userEntity.getId(), clientDate));
+        response.setLoginStreak(loginStreakService.currentStreak(userEntity.getId(), clientDate));
         response.setMostFrequentRating(computeMostFrequentRating(userActivities));
 
         response.setContinueReading(buildContinueReading(userBookMaps, bookIdToEntityMap, authorIdToEntityMap, userActivities));
@@ -557,11 +574,13 @@ public class ProfileService {
 
         List<UserBookMapEntity> userBookMaps = bookMapRepository.findByUserId(userEntity.getId());
 
-        String normalized = status.toUpperCase();
+        String normalized = status.toUpperCase(Locale.ROOT);
         if ("COMPLETED".equals(normalized)) {
             normalized = BookActivityStatus.READ;
         }
-        if ("FAVORITES".equals(normalized)) {
+        if ("FAVORITES".equals(normalized)
+                || "FAVORITE".equals(normalized)
+                || "FAVOURITES".equals(normalized)) {
             normalized = BookActivityStatus.FAVOURITE;
         }
 

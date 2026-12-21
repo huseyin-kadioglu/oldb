@@ -15,4 +15,5 @@ COPY --from=build /src/target/*.jar /app/app.jar
 USER oldb
 EXPOSE 8080
 ENV SPRING_PROFILES_ACTIVE=prod
+ENV TZ=Europe/Istanbul
 ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-jar", "/app/app.jar"]

@@ -93,6 +93,23 @@ class BestsellerListServiceTest {
     }
 
     @Test
+    void publishedShelfHidesExpiredPeriod() {
+        BestsellerListEntity entity = BestsellerListEntity.builder()
+                .id(8L)
+                .listType(BestsellerListType.WEEKLY)
+                .title("Eski")
+                .sourceName("Kaynak")
+                .periodStart(LocalDate.now().minusDays(14))
+                .periodEnd(LocalDate.now().minusDays(1))
+                .status(BestsellerListStatus.PUBLISHED)
+                .build();
+        when(listRepository.findFirstByListTypeAndStatusOrderByPeriodEndDescUpdatedAtDesc(
+                BestsellerListType.WEEKLY, BestsellerListStatus.PUBLISHED))
+                .thenReturn(Optional.of(entity));
+        assertNull(service.publishedShelf(BestsellerListType.WEEKLY));
+    }
+
+    @Test
     void publishedShelfReturnsNullWhenUnpublished() {
         when(listRepository.findFirstByListTypeAndStatusOrderByPeriodEndDescUpdatedAtDesc(
                 BestsellerListType.WEEKLY, BestsellerListStatus.PUBLISHED))
@@ -107,8 +124,8 @@ class BestsellerListServiceTest {
                 .listType(BestsellerListType.MONTHLY)
                 .title("Aylık")
                 .sourceName("Kaynak")
-                .periodStart(LocalDate.of(2026, 12, 1))
-                .periodEnd(LocalDate.of(2026, 12, 31))
+                .periodStart(LocalDate.now().minusDays(3))
+                .periodEnd(LocalDate.now().plusDays(3))
                 .status(BestsellerListStatus.PUBLISHED)
                 .build();
         when(listRepository.findFirstByListTypeAndStatusOrderByPeriodEndDescUpdatedAtDesc(

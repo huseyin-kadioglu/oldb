@@ -67,8 +67,11 @@ public class AvatarStorageService {
         String contentType = file.getContentType() != null
                 ? file.getContentType().toLowerCase(Locale.ROOT)
                 : "";
+        if (contentType.contains("webp")) {
+            throw new IllegalArgumentException("WEBP desteklenmiyor. JPEG veya PNG seç.");
+        }
         if (!ALLOWED.contains(contentType)) {
-            throw new IllegalArgumentException("Yalnızca JPEG, PNG, WEBP veya GIF yükleyebilirsin");
+            throw new IllegalArgumentException("Yalnızca JPEG veya PNG yükleyebilirsin");
         }
         if (file.getSize() > 2 * 1024 * 1024) {
             throw new IllegalArgumentException("Dosya en fazla 2MB olabilir");

@@ -66,9 +66,12 @@ public class ProfileSummaryController {
     }
 
     @GetMapping("/")
-    public ProfileInfoDTO findAll(@AuthenticationPrincipal UserDetails userDetails) {
+    public ProfileInfoDTO findAll(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(required = false) String date
+    ) {
         requireAuth(userDetails);
-        return profileService.getProfileInfo(userDetails);
+        return profileService.getProfileInfo(userDetails, date);
     }
 
     /** Günlük okuma tik’i — {username} path’inden önce tanımlanmalı */
@@ -85,6 +88,9 @@ public class ProfileSummaryController {
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestBody Map<String, Object> body
     ) {
+        if (body == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "İstek gövdesi gerekli");
+        }
         boolean checked = Boolean.TRUE.equals(body.get("checkedIn"))
                 || Boolean.TRUE.equals(body.get("checkedInToday"));
         String date = body.get("date") != null ? String.valueOf(body.get("date")) : null;
@@ -173,9 +179,12 @@ public class ProfileSummaryController {
     }
 
     @PostMapping("/me/login-day")
-    public java.util.Map<String, Object> recordLoginDay(@AuthenticationPrincipal UserDetails userDetails) {
+    public java.util.Map<String, Object> recordLoginDay(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(required = false) String date
+    ) {
         UserEntity user = requireUser(userDetails);
-        int streak = loginStreakService.recordToday(user.getId());
+        int streak = loginStreakService.recordToday(user.getId(), date);
         gamificationService.evaluateAndPersist(user.getId());
         return java.util.Map.of("loginStreak", streak);
     }
@@ -208,17 +217,19 @@ public class ProfileSummaryController {
     @GetMapping("/{username}/read-checkins")
     public ReadCheckinHistoryDto getReadCheckins(
             @PathVariable String username,
-            @RequestParam(required = false, defaultValue = "week") String range
+            @RequestParam(required = false, defaultValue = "week") String range,
+            @RequestParam(required = false) String date
     ) {
-        return dailyReadCheckinService.getHistory(username, range);
+        return dailyReadCheckinService.getHistory(username, range, date);
     }
 
     @GetMapping("/{username}")
     public ProfileInfoDTO getProfile(
             @PathVariable String username,
-            @AuthenticationPrincipal UserDetails userDetails
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(required = false) String date
     ) {
-        return profileService.getProfileInfo(username, userDetails);
+        return profileService.getProfileInfo(username, userDetails, date);
     }
 
     @PutMapping("/edit")
@@ -279,7 +290,7 @@ public class ProfileSummaryController {
     public List<BookEntity> getBookList(
             @PathVariable String username,
             @PathVariable String listType) {
-        return profileService.getBookListByStatus(username, listType.toUpperCase());
+        return profileService.getBookListByStatus(username, listType.toUpperCase(java.util.Locale.ROOT));
     }
 
     private void requireAuth(UserDetails userDetails) {

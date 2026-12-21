@@ -61,7 +61,7 @@ public class ProfileFeaturedService {
     public List<FeaturedBookDto> readBooks(UserDetails userDetails, String query) {
         UserEntity user = requireUser(userDetails);
         String needle = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        List<FeaturedBookDto> books = toDtos(new ArrayList<>(readBookIds(user.getId()))).stream()
+        List<FeaturedBookDto> books = toDtos(new ArrayList<>(favoriteBookIds(user.getId()))).stream()
                 .sorted(Comparator.comparing(
                         book -> book.getTitle() == null ? "" : book.getTitle(),
                         String.CASE_INSENSITIVE_ORDER))
@@ -78,10 +78,10 @@ public class ProfileFeaturedService {
     public List<FeaturedBookDto> replace(UserDetails userDetails, List<Long> bookIds) {
         UserEntity user = requireUser(userDetails);
         List<Long> ordered = normalize(bookIds);
-        Set<Long> readable = readBookIds(user.getId());
+        Set<Long> allowed = favoriteBookIds(user.getId());
         for (Long bookId : ordered) {
-            if (!bookRepository.existsById(bookId) || !readable.contains(bookId)) {
-                throw new IllegalArgumentException("Yalnızca okuduğun kitapları seçebilirsin.");
+            if (!bookRepository.existsById(bookId) || !allowed.contains(bookId)) {
+                throw new IllegalArgumentException("Yalnızca favori kitaplarını seçebilirsin.");
             }
         }
 
@@ -131,14 +131,11 @@ public class ProfileFeaturedService {
         return raw;
     }
 
-    private Set<Long> readBookIds(Long userId) {
+    private Set<Long> favoriteBookIds(Long userId) {
         Set<Long> ids = new HashSet<>();
         for (UserBookMapEntity map : bookMapRepository.findByUserId(userId)) {
-            if (BookActivityStatus.READ.equals(map.getStatus())
-                    || BookActivityStatus.COMPLETED.equals(map.getStatus())) {
-                if (map.getBookId() != null) {
-                    ids.add(map.getBookId());
-                }
+            if (BookActivityStatus.FAVOURITE.equals(map.getStatus()) && map.getBookId() != null) {
+                ids.add(map.getBookId());
             }
         }
         return ids;

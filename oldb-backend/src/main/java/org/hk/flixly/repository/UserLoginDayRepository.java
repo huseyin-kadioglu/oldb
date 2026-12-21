@@ -12,6 +12,8 @@ public interface UserLoginDayRepository extends JpaRepository<UserLoginDayEntity
 
     boolean existsByUserIdAndLoginDate(Long userId, LocalDate loginDate);
 
+    java.util.Optional<UserLoginDayEntity> findByUserIdAndLoginDate(Long userId, LocalDate loginDate);
+
     @Query("""
             SELECT d.loginDate FROM UserLoginDayEntity d
             WHERE d.userId = :userId

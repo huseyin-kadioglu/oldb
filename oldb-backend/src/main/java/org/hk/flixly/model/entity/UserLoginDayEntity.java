@@ -27,4 +27,8 @@ public class UserLoginDayEntity {
 
     @Column(nullable = false)
     private LocalDate loginDate;
+
+    @Column(name = "open_count", nullable = false)
+    @Builder.Default
+    private Integer openCount = 1;
 }

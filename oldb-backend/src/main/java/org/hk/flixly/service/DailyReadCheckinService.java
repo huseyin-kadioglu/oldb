@@ -6,6 +6,7 @@ import org.hk.flixly.model.UserEntity;
 import org.hk.flixly.model.entity.UserDailyReadCheckinEntity;
 import org.hk.flixly.repository.UserDailyReadCheckinRepository;
 import org.hk.flixly.repository.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -53,10 +55,14 @@ public class DailyReadCheckinService {
 
         if (checkedIn) {
             if (!checkinRepository.existsByUserIdAndCheckinDate(user.getId(), today)) {
-                checkinRepository.save(UserDailyReadCheckinEntity.builder()
-                        .userId(user.getId())
-                        .checkinDate(today)
-                        .build());
+                try {
+                    checkinRepository.save(UserDailyReadCheckinEntity.builder()
+                            .userId(user.getId())
+                            .checkinDate(today)
+                            .build());
+                } catch (DataIntegrityViolationException ignored) {
+                    // Concurrent duplicate check-in for the same day is already stored.
+                }
             }
         } else {
             checkinRepository.findByUserIdAndCheckinDate(user.getId(), today)
@@ -72,11 +78,15 @@ public class DailyReadCheckinService {
 
     /** Public contribution history for profile heatmap. */
     public ReadCheckinHistoryDto getHistory(String username, String rangeParam) {
+        return getHistory(username, rangeParam, null);
+    }
+
+    public ReadCheckinHistoryDto getHistory(String username, String rangeParam, String clientDate) {
         UserEntity user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Kullanıcı bulunamadı"));
 
         String range = normalizeRange(rangeParam);
-        LocalDate today = LocalDate.now();
+        LocalDate today = parseClientDate(clientDate);
         LocalDate from;
         LocalDate to = today;
 
@@ -92,8 +102,8 @@ public class DailyReadCheckinService {
             }
             default -> {
                 range = "week";
-                from = today.minusDays(6);
-                to = today;
+                from = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+                to = from.plusDays(6);
             }
         }
 
@@ -127,7 +137,11 @@ public class DailyReadCheckinService {
         return computeStreak(userId, today);
     }
 
-    private int computeStreak(Long userId, LocalDate today) {
+    public int streakForUser(Long userId, String clientDate) {
+        return computeStreak(userId, parseClientDate(clientDate));
+    }
+
+    int computeStreak(Long userId, LocalDate today) {
         LocalDate from = today.minusDays(400);
         List<UserDailyReadCheckinEntity> rows =
                 checkinRepository.findByUserIdAndCheckinDateGreaterThanEqualOrderByCheckinDateDesc(userId, from);
@@ -155,6 +169,23 @@ public class DailyReadCheckinService {
         return streak;
     }
 
+    static LocalDate parseClientDate(String clientDate) {
+        LocalDate serverToday = LocalDate.now();
+        if (clientDate == null || clientDate.isBlank()) {
+            return serverToday;
+        }
+        LocalDate parsed;
+        try {
+            parsed = LocalDate.parse(clientDate.trim());
+        } catch (DateTimeParseException ex) {
+            throw new IllegalArgumentException("Tarih yyyy-MM-dd olmalı");
+        }
+        if (parsed.isBefore(serverToday.minusDays(1)) || parsed.isAfter(serverToday.plusDays(1))) {
+            throw new IllegalArgumentException("Tarih yalnızca dün, bugün veya yarın olabilir");
+        }
+        return parsed;
+    }
+
     private static String normalizeRange(String rangeParam) {
         if (rangeParam == null || rangeParam.isBlank()) {
             return "week";
@@ -163,13 +194,6 @@ public class DailyReadCheckinService {
             case "month", "year", "week" -> rangeParam.trim().toLowerCase(Locale.ROOT);
             default -> "week";
         };
-    }
-
-    private static LocalDate parseClientDate(String clientDate) {
-        if (clientDate == null || clientDate.isBlank()) {
-            return LocalDate.now();
-        }
-        return LocalDate.parse(clientDate.trim());
     }
 
     private UserEntity requireUser(UserDetails userDetails) {

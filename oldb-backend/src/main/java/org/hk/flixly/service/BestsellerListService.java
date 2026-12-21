@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.EntityManager;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -170,6 +171,8 @@ public class BestsellerListService {
         return listRepository
                 .findFirstByListTypeAndStatusOrderByPeriodEndDescUpdatedAtDesc(
                         listType, BestsellerListStatus.PUBLISHED)
+                .filter(entity -> entity.getPeriodEnd() == null
+                        || !entity.getPeriodEnd().isBefore(LocalDate.now()))
                 .map(this::toPublicShelf)
                 .orElse(null);
     }
