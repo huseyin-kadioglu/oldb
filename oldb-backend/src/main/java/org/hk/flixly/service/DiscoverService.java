@@ -22,6 +22,12 @@ public class DiscoverService {
     @PersistenceContext
     private EntityManager entityManager;
 
+    private final BookCommunityStatsService statsService;
+
+    public DiscoverService(BookCommunityStatsService statsService) {
+        this.statsService = statsService;
+    }
+
     public DiscoverPageDto discover(
             String q,
             String genre,
@@ -199,6 +205,8 @@ public class DiscoverService {
                     .newRelease(toBool(row[13]))
                     .build());
         }
+
+        statsService.attachDiscover(content);
 
         return DiscoverPageDto.builder()
                 .content(content)

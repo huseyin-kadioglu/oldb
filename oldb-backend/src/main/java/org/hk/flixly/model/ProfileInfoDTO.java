@@ -42,7 +42,6 @@ public class ProfileInfoDTO {
     private List<BookEntity> readList;
     private List<BookEntity> completedBooks;
     private List<BookEntity> readBooks;
-    private List<BookEntity> droppedBooks;
     private List<BookEntity> libraryBooks;
     private List<BookEntity> shoppingBooks;
     private List<ContinueReadingDto> continueReading;

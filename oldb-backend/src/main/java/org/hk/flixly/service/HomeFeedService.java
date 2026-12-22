@@ -53,6 +53,8 @@ public class HomeFeedService {
     private final CommunityService communityService;
     private final BestsellerListService bestsellerListService;
     private final MostReadRankingService mostReadRankingService;
+    private final CommunityRankingService communityRankingService;
+    private final BookCommunityStatsService statsService;
     private final EditorialShelfService editorialShelfService;
 
     public HomeFeedService(
@@ -66,6 +68,8 @@ public class HomeFeedService {
             CommunityService communityService,
             BestsellerListService bestsellerListService,
             MostReadRankingService mostReadRankingService,
+            CommunityRankingService communityRankingService,
+            BookCommunityStatsService statsService,
             EditorialShelfService editorialShelfService) {
         this.bookRepository = bookRepository;
         this.authorRepository = authorRepository;
@@ -77,6 +81,8 @@ public class HomeFeedService {
         this.communityService = communityService;
         this.bestsellerListService = bestsellerListService;
         this.mostReadRankingService = mostReadRankingService;
+        this.communityRankingService = communityRankingService;
+        this.statsService = statsService;
         this.editorialShelfService = editorialShelfService;
     }
 
@@ -108,8 +114,15 @@ public class HomeFeedService {
                 .allTimeMostRead(allTime)
                 .bestsellersWeekly(bestsellerListService.publishedShelf(BestsellerListType.WEEKLY))
                 .bestsellersMonthly(bestsellerListService.publishedShelf(BestsellerListType.MONTHLY))
+                .mostReadThisWeek(mostReadRankingService.thisWeek())
                 .mostReadThisMonth(mostReadRankingService.thisMonth())
                 .mostReadThisYear(mostReadRankingService.thisYear())
+                .mostReadAllTime(mostReadRankingService.allTime())
+                .currentlyReading(communityRankingService.currentlyReading())
+                .libraryEssentials(communityRankingService.libraryEssentials())
+                .mostFavourited(communityRankingService.mostFavourited())
+                .readersRadar(communityRankingService.readersRadar())
+                .topRated(communityRankingService.topRated())
                 .popularReviews(popularReviews)
                 .communityStats(communityService.getStats())
                 .editorialShelves(editorialShelfService.publishedHomeShelves());
@@ -118,7 +131,33 @@ public class HomeFeedService {
             applyPersonalization(builder, userId);
         }
 
-        return builder.build();
+        HomeFeedDto feed = builder.build();
+        attachStats(feed);
+        return feed;
+    }
+
+    private void attachStats(HomeFeedDto feed) {
+        statsService.attachCommunity(feed.getStoaPicks());
+        statsService.attachCommunity(feed.getNewReleases());
+        statsService.attachCommunity(feed.getDiscussed());
+        statsService.attachCommunity(feed.getAllTimeMostRead());
+        statsService.attachCommunity(feed.getFromMostReadAuthor());
+        statsService.attachCommunity(feed.getFromFavoriteGenres());
+        statsService.attachCommunity(feed.getBecauseYouRead());
+        if (feed.getEditorialShelves() != null) {
+            feed.getEditorialShelves().forEach(shelf -> statsService.attachCommunity(shelf.getBooks()));
+        }
+        statsService.attachShelf(feed.getBestsellersWeekly());
+        statsService.attachShelf(feed.getBestsellersMonthly());
+        statsService.attachShelf(feed.getMostReadThisWeek());
+        statsService.attachShelf(feed.getMostReadThisMonth());
+        statsService.attachShelf(feed.getMostReadThisYear());
+        statsService.attachShelf(feed.getMostReadAllTime());
+        statsService.attachShelf(feed.getCurrentlyReading());
+        statsService.attachShelf(feed.getLibraryEssentials());
+        statsService.attachShelf(feed.getMostFavourited());
+        statsService.attachShelf(feed.getReadersRadar());
+        statsService.attachShelf(feed.getTopRated());
     }
 
     private void applyPersonalization(HomeFeedDto.HomeFeedDtoBuilder builder, Long userId) {

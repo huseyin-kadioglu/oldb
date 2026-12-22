@@ -31,7 +31,6 @@ public class BookDto {
     private boolean inLibrary;
     private boolean inShopping;
     private boolean read;
-    private boolean dropped;
     private boolean wonNobelPrize;
     /** Yazar Nobel sahibi mi (kapak badge'inden bağımsız; yazar profili / kitap sayfası metni) */
     private boolean authorWonNobelPrize;
@@ -48,12 +47,12 @@ public class BookDto {
     private long howManyPplFavourited;
     private long howManyPplAddedToReadList;
     private long howManyPplInShopping;
-    private long howManyPplDropped;
-
     /** Kapak altı sosyal kanıt — tek book detail response */
     private long favoriteCount;
     private long libraryCount;
     private long readCount;
+    private long likeCount;
+    private long currentlyReadingCount;
 
     private double averageRating;
     private long ratingCount;

@@ -22,4 +22,8 @@ public class CommunityBookDto {
     private Integer pageCount;
     private double averageRating;
     private long readCount;
+    private long libraryCount;
+    private long likeCount;
+    private long currentlyReadingCount;
+    private long favoriteCount;
 }

@@ -30,8 +30,15 @@ public class HomeFeedDto {
     private RankedShelfDto bestsellersMonthly;
 
     /** OLDB-native most-read (hidden when insufficient unique readers). */
+    private RankedShelfDto mostReadThisWeek;
     private RankedShelfDto mostReadThisMonth;
     private RankedShelfDto mostReadThisYear;
+    private RankedShelfDto mostReadAllTime;
+    private RankedShelfDto currentlyReading;
+    private RankedShelfDto libraryEssentials;
+    private RankedShelfDto mostFavourited;
+    private RankedShelfDto readersRadar;
+    private RankedShelfDto topRated;
 
     /** This month's top liked reviews/comments (cover + text). */
     @Builder.Default

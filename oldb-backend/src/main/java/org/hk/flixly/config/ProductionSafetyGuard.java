@@ -104,6 +104,12 @@ public class ProductionSafetyGuard implements ApplicationRunner {
         if (isBlank(mailUser) || isBlank(mailPass)) {
             errors.add("SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD are required in prod");
         }
+        // Many SMTP providers use a non-address login (e.g. "apikey", "resend"); the From header
+        // must then come from APP_AUTH_MAIL_FROM on a domain verified with the provider.
+        String mailFrom = environment.getProperty("app.auth.mail-from", "");
+        if (isBlank(mailFrom) || !mailFrom.contains("@") || mailFrom.toLowerCase(Locale.ROOT).contains("example.com")) {
+            errors.add("APP_AUTH_MAIL_FROM must be a real sender address on a domain verified with the SMTP provider");
+        }
         if (userRepository.findByEmail("admin@oldb.local").isPresent()) {
             errors.add("Default bootstrap admin admin@oldb.local must not exist in prod");
         }

@@ -219,8 +219,9 @@ public class ActivityFeedService {
     }
 
     /**
-     * Takip edilen kişilerin aktiviteleri. Aynı kullanıcı, aynı gün ve aynı tür
-     * tek satırda birleşir. Takip ilişkisi gizlilik sınırıdır; e-posta dönülmez.
+     * Takip edilen kişilerin son 7 günü. Aynı kullanıcı ve aynı gün içindeki
+     * raf hareketleri tek satırda, aynı kitaba ait bitirme, puan ve yorum
+     * tek kartta birleşir. Takip ilişkisi gizlilik sınırıdır; e-posta dönülmez.
      */
     public GroupedActivityPageDto followingGrouped(Long viewerId, int page, int size) {
         int safePage = Math.max(page, 0);
@@ -240,21 +241,22 @@ public class ActivityFeedService {
                     .build();
         }
 
+        LocalDate cutoff = LocalDate.now().minusDays(6);
         List<RawEvent> events = new ArrayList<>();
         for (UserBookMapEntity map : userBookMapRepository.findRecentShelfMaps(following, 300)) {
             if (map.getBookId() == null || map.getUserId() == null || map.getUpdatedAt() == null) {
                 continue;
             }
             if (BookActivityStatus.LIKE.equals(map.getStatus())) {
-                events.add(new RawEvent(map.getUserId(), map.getUpdatedAt().toLocalDate(), "LIKE", map.getBookId(), map.getUpdatedAt()));
+                events.add(RawEvent.shelf(map.getUserId(), map.getUpdatedAt().toLocalDate(), "LIKE", map.getBookId(), map.getUpdatedAt()));
             } else if (BookActivityStatus.LIBRARY.equals(map.getStatus())) {
-                events.add(new RawEvent(map.getUserId(), map.getUpdatedAt().toLocalDate(), "LIBRARY", map.getBookId(), map.getUpdatedAt()));
+                events.add(RawEvent.shelf(map.getUserId(), map.getUpdatedAt().toLocalDate(), "LIBRARY", map.getBookId(), map.getUpdatedAt()));
             } else if (BookActivityStatus.READLIST.equals(map.getStatus()) && map.getCurrentPage() != null && map.getCurrentPage() > 0) {
                 LocalDate day = map.getReadingStartedAt() != null ? map.getReadingStartedAt() : map.getUpdatedAt().toLocalDate();
                 LocalDateTime at = map.getReadingStartedAt() != null
                         ? map.getReadingStartedAt().atStartOfDay()
                         : map.getUpdatedAt();
-                events.add(new RawEvent(map.getUserId(), day, "STARTED", map.getBookId(), at));
+                events.add(RawEvent.shelf(map.getUserId(), day, "STARTED", map.getBookId(), at));
             }
         }
         for (UserActivityEntity activity : activityRepository.findRecentByUserIds(following, 300)) {
@@ -265,42 +267,58 @@ public class ActivityFeedService {
                     && (BookActivityStatus.READ.equals(activity.getStatus())
                     || BookActivityStatus.COMPLETED.equals(activity.getStatus()));
             if (finished) {
-                events.add(new RawEvent(
+                events.add(RawEvent.review(
                         activity.getUserId(),
                         activity.getReadDate(),
                         "FINISHED",
                         activity.getBookId(),
-                        activity.getReadDate().atTime(LocalTime.NOON)
+                        activity.getReadDate().atTime(LocalTime.NOON),
+                        null,
+                        null,
+                        false
                 ));
             }
             LocalDate ratedDay = activity.getUpdateDate() != null ? activity.getUpdateDate() : activity.getReadDate();
             if (activity.getRating() > 0 && ratedDay != null) {
-                events.add(new RawEvent(
-                        activity.getUserId(), ratedDay, "RATED", activity.getBookId(), ratedDay.atTime(LocalTime.NOON)
+                events.add(RawEvent.review(
+                        activity.getUserId(), ratedDay, "RATED", activity.getBookId(), ratedDay.atTime(LocalTime.NOON),
+                        activity.getRating(), null, false
                 ));
             }
             if (activity.getComment() != null && !activity.getComment().isBlank() && ratedDay != null) {
-                events.add(new RawEvent(
-                        activity.getUserId(), ratedDay, "COMMENTED", activity.getBookId(), ratedDay.atTime(LocalTime.NOON)
+                events.add(RawEvent.review(
+                        activity.getUserId(), ratedDay, "COMMENTED", activity.getBookId(), ratedDay.atTime(LocalTime.NOON),
+                        activity.getRating() > 0 ? activity.getRating() : null,
+                        activity.getComment().trim(),
+                        false
                 ));
             }
         }
         for (CommentEntity comment : commentRepository.findRecentBookComments(following, 300)) {
-            if (comment.getCreatedAt() == null || comment.getTargetId() == null) {
+            if (comment.getCreatedAt() == null || comment.getTargetId() == null || comment.getUserId() == null) {
                 continue;
             }
-            events.add(new RawEvent(
+            if (comment.getBody() == null || comment.getBody().isBlank()) {
+                continue;
+            }
+            events.add(RawEvent.review(
                     comment.getUserId(),
                     comment.getCreatedAt().toLocalDate(),
                     "COMMENTED",
                     comment.getTargetId(),
-                    comment.getCreatedAt()
+                    comment.getCreatedAt(),
+                    null,
+                    comment.getBody().trim(),
+                    comment.isSpoiler()
             ));
         }
+        events.removeIf(event -> event.day() == null || event.day().isBefore(cutoff));
 
         Map<String, List<RawEvent>> grouped = new LinkedHashMap<>();
         for (RawEvent event : events) {
-            String key = event.userId() + ":" + event.day() + ":" + event.type();
+            String key = event.review()
+                    ? event.userId() + ":" + event.day() + ":BOOK:" + event.bookId()
+                    : event.userId() + ":" + event.day() + ":" + event.type();
             grouped.computeIfAbsent(key, ignored -> new ArrayList<>()).add(event);
         }
         List<Map.Entry<String, List<RawEvent>>> ordered = new ArrayList<>(grouped.entrySet());
@@ -350,15 +368,38 @@ public class ActivityFeedService {
             if (uniqueBooks.isEmpty() || user == null) {
                 continue;
             }
+            Double rating = null;
+            String comment = null;
+            boolean spoiler = false;
+            boolean finished = false;
+            boolean rated = false;
+            boolean commented = false;
+            for (RawEvent event : rows) {
+                if ("FINISHED".equals(event.type())) finished = true;
+                if ("RATED".equals(event.type())) rated = true;
+                if ("COMMENTED".equals(event.type())) commented = true;
+                if (event.rating() != null && event.rating() > 0) rating = event.rating();
+                if (event.comment() != null && !event.comment().isBlank()) {
+                    comment = event.comment();
+                    spoiler = event.spoiler();
+                }
+            }
+            String type = first.type();
+            if (first.review()) {
+                type = commented ? "COMMENTED" : rated ? "RATED" : finished ? "FINISHED" : first.type();
+            }
             items.add(GroupedActivityDto.builder()
                     .id(entry.getKey())
                     .userId(user.getId())
                     .username(user.getProfilName())
                     .avatarUrl(user.getAvatarUrl())
-                    .type(first.type())
+                    .type(type)
                     .occurredAt(latest(rows))
                     .bookCount(uniqueBooks.size())
                     .books(new ArrayList<>(uniqueBooks.values()))
+                    .rating(rating)
+                    .comment(comment)
+                    .spoiler(spoiler)
                     .build());
         }
         return GroupedActivityPageDto.builder()
@@ -380,7 +421,33 @@ public class ActivityFeedService {
         return best;
     }
 
-    private record RawEvent(Long userId, LocalDate day, String type, Long bookId, LocalDateTime at) {
+    private record RawEvent(
+            Long userId,
+            LocalDate day,
+            String type,
+            Long bookId,
+            LocalDateTime at,
+            Double rating,
+            String comment,
+            boolean spoiler,
+            boolean review
+    ) {
+        static RawEvent shelf(Long userId, LocalDate day, String type, Long bookId, LocalDateTime at) {
+            return new RawEvent(userId, day, type, bookId, at, null, null, false, false);
+        }
+
+        static RawEvent review(
+                Long userId,
+                LocalDate day,
+                String type,
+                Long bookId,
+                LocalDateTime at,
+                Double rating,
+                String comment,
+                boolean spoiler
+        ) {
+            return new RawEvent(userId, day, type, bookId, at, rating, comment, spoiler, true);
+        }
     }
 
     @Transactional

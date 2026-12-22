@@ -17,4 +17,9 @@ public class RankedBookDto {
     private Integer publicationYear;
     /** Unique readers in ranking window (most-read only). */
     private Long uniqueReaders;
+    private long readCount;
+    private long libraryCount;
+    private long likeCount;
+    private long currentlyReadingCount;
+    private long favoriteCount;
 }

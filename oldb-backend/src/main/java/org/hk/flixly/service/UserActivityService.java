@@ -180,8 +180,8 @@ public class UserActivityService {
     }
 
     /**
-     * Okuma durumu (READ/READLIST/DROPPED) birbirini dışlar.
-     * Okunan kitap kütüphanede kalabilir; bırakılan kitap okunmuş veya kütüphanede olamaz.
+     * Okuma durumu (READ/READLIST) birbirini dışlar.
+     * Okunan kitap kütüphanede kalabilir.
      */
     private void resolveStatusConflicts(Long userId, Long bookId, String newStatus) {
         if (BookActivityStatus.isExclusiveReading(newStatus)) {
@@ -190,11 +190,6 @@ public class UserActivityService {
                     removeStatusIfExists(userId, bookId, exclusive);
                 }
             }
-            if (BookActivityStatus.DROPPED.equals(newStatus)) {
-                removeStatusIfExists(userId, bookId, BookActivityStatus.LIBRARY);
-            }
-        } else if (BookActivityStatus.LIBRARY.equals(newStatus)) {
-            removeStatusIfExists(userId, bookId, BookActivityStatus.DROPPED);
         }
     }
 

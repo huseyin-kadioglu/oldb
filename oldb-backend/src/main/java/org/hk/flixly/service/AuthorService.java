@@ -31,16 +31,19 @@ public class AuthorService {
     private final AuthorRatingRepository authorRatingRepository;
     private final UserBookMapRepository userBookMapRepository;
     private final ActivityRepository activityRepository;
+    private final BookCommunityStatsService statsService;
 
     public AuthorService(AuthorRepository authorRepository, BookService bookService,
                          AuthorRatingRepository authorRatingRepository,
                          UserBookMapRepository userBookMapRepository,
-                         ActivityRepository activityRepository) {
+                         ActivityRepository activityRepository,
+                         BookCommunityStatsService statsService) {
         this.authorRepository = authorRepository;
         this.bookService = bookService;
         this.authorRatingRepository = authorRatingRepository;
         this.userBookMapRepository = userBookMapRepository;
         this.activityRepository = activityRepository;
+        this.statsService = statsService;
     }
 
     public AuthorDto findById(Long id) {
@@ -82,6 +85,7 @@ public class AuthorService {
                     return dto;
                 })
                 .toList();
+        statsService.attachBooks(bookDtos);
 
         List<BookDto> readByUser = bookDtos.stream()
                 .filter(BookDto::isRead)
@@ -149,7 +153,6 @@ public class AuthorService {
         dto.setInLibrary(statuses.contains(BookActivityStatus.LIBRARY));
         dto.setInShopping(statuses.contains(BookActivityStatus.SHOPPING));
         dto.setRead(statuses.contains(BookActivityStatus.READ) || statuses.contains(BookActivityStatus.COMPLETED));
-        dto.setDropped(statuses.contains(BookActivityStatus.DROPPED));
         return dto;
     }
 

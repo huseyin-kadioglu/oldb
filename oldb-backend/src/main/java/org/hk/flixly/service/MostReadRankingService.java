@@ -26,12 +26,15 @@ import java.util.stream.Collectors;
 @Service
 public class MostReadRankingService {
 
+    public static final String PERIOD_THIS_WEEK = "THIS_WEEK";
     public static final String PERIOD_THIS_MONTH = "THIS_MONTH";
     public static final String PERIOD_THIS_YEAR = "THIS_YEAR";
+    public static final String PERIOD_ALL_TIME = "ALL_TIME";
 
     private final ActivityRepository activityRepository;
     private final BookRepository bookRepository;
     private final AuthorRepository authorRepository;
+    private final BookCommunityStatsService statsService;
 
     @Value("${catalog.rankings.most-read.min-books:3}")
     private int minBooks;
@@ -45,24 +48,38 @@ public class MostReadRankingService {
     public MostReadRankingService(
             ActivityRepository activityRepository,
             BookRepository bookRepository,
-            AuthorRepository authorRepository) {
+            AuthorRepository authorRepository,
+            BookCommunityStatsService statsService) {
         this.activityRepository = activityRepository;
         this.bookRepository = bookRepository;
         this.authorRepository = authorRepository;
+        this.statsService = statsService;
+    }
+
+    public RankedShelfDto thisWeek() {
+        LocalDate end = LocalDate.now();
+        LocalDate start = end.minusDays(6);
+        return build(PERIOD_THIS_WEEK, "Bu hafta en çok okunanlar", start, end, false);
     }
 
     public RankedShelfDto thisMonth() {
         LocalDate start = LocalDate.now().withDayOfMonth(1);
-        return build(PERIOD_THIS_MONTH, "Bu ay en çok okunanlar", start, LocalDate.now());
+        return build(PERIOD_THIS_MONTH, "Bu ay en çok okunanlar", start, LocalDate.now(), true);
     }
 
     public RankedShelfDto thisYear() {
         LocalDate start = LocalDate.now().withDayOfYear(1);
-        return build(PERIOD_THIS_YEAR, "Bu yıl en çok okunanlar", start, LocalDate.now());
+        return build(PERIOD_THIS_YEAR, "Bu yıl en çok okunanlar", start, LocalDate.now(), true);
     }
 
-    private RankedShelfDto build(String period, String title, LocalDate from, LocalDate to) {
-        List<Object[]> rows = activityRepository.findMostReadBookIdsSince(from, limit);
+    public RankedShelfDto allTime() {
+        return build(PERIOD_ALL_TIME, "Tüm zamanların en çok okunanları", null, null, false);
+    }
+
+    private RankedShelfDto build(String period, String title, LocalDate from, LocalDate to, boolean gated) {
+        List<Object[]> rows = PERIOD_ALL_TIME.equals(period)
+                ? activityRepository.findMostReadBookIdsAllTime(limit)
+                : activityRepository.findMostReadBookIdsSince(from, limit);
         if (rows == null || rows.isEmpty()) {
             return null;
         }
@@ -100,15 +117,18 @@ public class MostReadRankingService {
                     .build());
         }
 
-        if (items.size() < minBooks) {
+        if (items.isEmpty()) {
             return null;
         }
-        if (items.get(0).getUniqueReaders() == null
-                || items.get(0).getUniqueReaders() < minTopReaders) {
+        if (gated && items.size() < minBooks) {
+            return null;
+        }
+        if (gated && (items.get(0).getUniqueReaders() == null
+                || items.get(0).getUniqueReaders() < minTopReaders)) {
             return null;
         }
 
-        return RankedShelfDto.builder()
+        RankedShelfDto shelf = RankedShelfDto.builder()
                 .kind("MOST_READ")
                 .period(period)
                 .title(title)
@@ -118,5 +138,7 @@ public class MostReadRankingService {
                 .periodEnd(to)
                 .items(items)
                 .build();
+        statsService.attachShelf(shelf);
+        return shelf;
     }
 }

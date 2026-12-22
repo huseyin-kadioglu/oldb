@@ -19,6 +19,9 @@ public class DiscoverBookDto {
     private long ratingCount;
     private long readCount;
     private long favoriteCount;
+    private long libraryCount;
+    private long likeCount;
+    private long currentlyReadingCount;
     private boolean editorChoice;
     private boolean weeklyPick;
     private boolean newRelease;

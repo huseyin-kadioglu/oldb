@@ -35,16 +35,19 @@ public class BookService {
     private final ActivityRepository activityRepository;
     private final CatalogFieldGuard fieldGuard;
     private final CatalogIdentifierService identifierService;
+    private final BookCommunityStatsService statsService;
 
     public BookService(BookRepository bookRepository, UserBookMapRepository bookMapRepository,
                        AuthorRepository authorRepository, ActivityRepository activityRepository,
-                       CatalogFieldGuard fieldGuard, CatalogIdentifierService identifierService) {
+                       CatalogFieldGuard fieldGuard, CatalogIdentifierService identifierService,
+                       BookCommunityStatsService statsService) {
         this.bookRepository = bookRepository;
         this.bookMapRepository = bookMapRepository;
         this.authorRepository = authorRepository;
         this.activityRepository = activityRepository;
         this.fieldGuard = fieldGuard;
         this.identifierService = identifierService;
+        this.statsService = statsService;
     }
 
     private static Map<Long, Set<String>> indexUserBookStatuses(List<UserBookMapEntity> maps) {
@@ -122,8 +125,6 @@ public class BookService {
                     dto.setInLibrary(statuses.contains("LIBRARY"));
                     dto.setInShopping(statuses.contains("SHOPPING"));
                     dto.setRead(statuses.contains("READ") || statuses.contains("COMPLETED"));
-                    dto.setDropped(statuses.contains("DROPPED"));
-
                     applyStatusCounts(dto, bookStatusCountsMap.getOrDefault(book.getId(), Collections.emptyMap()));
 
                     double[] rating = ratingMap.getOrDefault(book.getId(), new double[]{0.0, 0L});
@@ -206,7 +207,6 @@ public class BookService {
         int favourite = counts.getOrDefault(BookActivityStatus.FAVOURITE, 0);
         int readlist = counts.getOrDefault(BookActivityStatus.READLIST, 0);
         int shopping = counts.getOrDefault(BookActivityStatus.SHOPPING, 0);
-        int dropped = counts.getOrDefault(BookActivityStatus.DROPPED, 0);
         int library = counts.getOrDefault(BookActivityStatus.LIBRARY, 0);
         int read = counts.getOrDefault(BookActivityStatus.READ, 0)
                 + counts.getOrDefault(BookActivityStatus.COMPLETED, 0);
@@ -215,7 +215,6 @@ public class BookService {
         dto.setHowManyPplFavourited(favourite);
         dto.setHowManyPplAddedToReadList(readlist);
         dto.setHowManyPplInShopping(shopping);
-        dto.setHowManyPplDropped(dropped);
         dto.setFavoriteCount(favourite);
         dto.setLibraryCount(library);
         dto.setReadCount(read);
@@ -360,6 +359,7 @@ public class BookService {
                 ratingMap,
                 authorMap
         ).get(0);
+        statsService.attachBooks(List.of(dto));
         dto.setRatingDistribution(getRatingDistributionPercents(bookId));
         if (userId != null) {
             bookMapRepository.findByUserIdAndBookIdAndStatus(userId, bookId, "READLIST")

@@ -27,12 +27,13 @@ class MostReadRankingServiceTest {
     @Mock ActivityRepository activityRepository;
     @Mock BookRepository bookRepository;
     @Mock AuthorRepository authorRepository;
+    @Mock BookCommunityStatsService statsService;
 
     MostReadRankingService service;
 
     @BeforeEach
     void setUp() {
-        service = new MostReadRankingService(activityRepository, bookRepository, authorRepository);
+        service = new MostReadRankingService(activityRepository, bookRepository, authorRepository, statsService);
         ReflectionTestUtils.setField(service, "minBooks", 3);
         ReflectionTestUtils.setField(service, "minTopReaders", 2);
         ReflectionTestUtils.setField(service, "limit", 20);

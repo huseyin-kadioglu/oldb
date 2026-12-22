@@ -51,6 +51,26 @@ class ProductionSafetyGuardTest {
         assertDoesNotThrow(() -> guard.run(new DefaultApplicationArguments()));
     }
 
+    @Test
+    void rejectsMissingMailFromAddress() throws Exception {
+        ProductionSafetyGuard guard = guardWith(
+                "super-secret-jwt-key-at-least-32b!",
+                "jdbc:postgresql://db:5432/oldb",
+                "validate",
+                true,
+                "https://api.example.com/api/auth/activate",
+                "oldb://home",
+                "https://api.example.com/reset-password?token={token}",
+                "https://api.example.com",
+                "smtp.example.com",
+                "/var/oldb/uploads",
+                "not-default-password"
+        );
+        var env = (MockEnvironment) org.springframework.test.util.ReflectionTestUtils.getField(guard, "environment");
+        env.setProperty("app.auth.mail-from", "");
+        assertThrows(IllegalStateException.class, () -> guard.run(new DefaultApplicationArguments()));
+    }
+
     private static ProductionSafetyGuard guardWith(
             String jwt,
             String jdbc,
@@ -68,6 +88,7 @@ class ProductionSafetyGuardTest {
         env.setProperty("spring.datasource.password", dbPassword);
         env.setProperty("spring.mail.username", "noreply@example.com");
         env.setProperty("spring.mail.password", "mail-secret");
+        env.setProperty("app.auth.mail-from", "OLDB <noreply@oldb.app>");
         UserRepository users = mock(UserRepository.class);
         when(users.findByEmail("admin@oldb.local")).thenReturn(Optional.empty());
         ProductionSafetyGuard guard = new ProductionSafetyGuard(env, users);

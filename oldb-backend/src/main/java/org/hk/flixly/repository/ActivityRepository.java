@@ -86,11 +86,12 @@ public interface ActivityRepository extends JpaRepository<UserActivityEntity, Lo
     @Query(value = """
             SELECT book_id, COUNT(*) AS read_count
             FROM (
-                SELECT DISTINCT user_id, book_id
-                FROM user_activity
-                WHERE status IN ('READ', 'COMPLETED')
-                  AND read_date IS NOT NULL
-                  AND read_date >= :fromDate
+                SELECT DISTINCT ua.user_id, ua.book_id
+                FROM user_activity ua
+                JOIN users u ON u.id = ua.user_id AND u.status = true
+                WHERE ua.status IN ('READ', 'COMPLETED')
+                  AND ua.read_date IS NOT NULL
+                  AND ua.read_date >= :fromDate
             ) t
             GROUP BY book_id
             ORDER BY read_count DESC
@@ -102,8 +103,17 @@ public interface ActivityRepository extends JpaRepository<UserActivityEntity, Lo
             SELECT book_id, COUNT(*) AS read_count
             FROM (
                 SELECT DISTINCT user_id, book_id
-                FROM user_activity
-                WHERE status IN ('READ', 'COMPLETED')
+                FROM (
+                    SELECT ua.user_id, ua.book_id
+                    FROM user_activity ua
+                    JOIN users u ON u.id = ua.user_id AND u.status = true
+                    WHERE ua.status IN ('READ', 'COMPLETED')
+                    UNION
+                    SELECT m.user_id, m.book_id
+                    FROM user_book_map m
+                    JOIN users u ON u.id = m.user_id AND u.status = true
+                    WHERE m.status IN ('READ', 'COMPLETED')
+                ) reads
             ) t
             GROUP BY book_id
             ORDER BY read_count DESC

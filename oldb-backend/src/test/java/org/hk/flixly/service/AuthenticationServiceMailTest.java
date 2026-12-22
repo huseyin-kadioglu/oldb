@@ -108,6 +108,24 @@ class AuthenticationServiceMailTest {
         verify(mailService, never()).sendHtmlEmail(any());
     }
 
+    @Test
+    void signupOnPendingAccountKeepsOriginalPasswordAndResendsMail() {
+        UserEntity pending = new UserEntity();
+        pending.setEmail("ada@example.com");
+        pending.setPassword("original-hash");
+        pending.setFullName(null);
+        pending.setStatus(false);
+        when(userRepository.findByEmail("ada@example.com")).thenReturn(Optional.of(pending));
+        when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(mailService.isConfigured()).thenReturn(true);
+
+        service.signup(register("ada@example.com", "ada_ok", "attacker-pass1"));
+
+        assertEquals("original-hash", pending.getPassword());
+        assertEquals(null, pending.getFullName());
+        verify(mailService).sendHtmlEmail(any());
+    }
+
     private static RegisterUserDto register(String email, String username, String password) {
         RegisterUserDto dto = new RegisterUserDto();
         dto.setEmail(email);

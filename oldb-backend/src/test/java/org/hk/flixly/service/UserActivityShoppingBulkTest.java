@@ -67,8 +67,6 @@ class UserActivityShoppingBulkTest {
                 .thenReturn(Optional.of(shopping));
         when(userBookMapRepository.findByUserIdAndBookIdAndStatus(7L, bookId, BookActivityStatus.LIBRARY))
                 .thenReturn(Optional.empty());
-        when(userBookMapRepository.findByUserIdAndBookIdAndStatus(7L, bookId, BookActivityStatus.DROPPED))
-                .thenReturn(Optional.empty());
         when(activityRepository.findByUserIdAndBookIdAndStatus(7L, bookId, BookActivityStatus.SHOPPING))
                 .thenReturn(Optional.of(activity(bookId, BookActivityStatus.SHOPPING, LocalDate.of(2024, 1, 2))));
         when(activityRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));

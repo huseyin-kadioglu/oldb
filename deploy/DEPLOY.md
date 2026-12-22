@@ -52,6 +52,19 @@ export $(grep -v '^#' .env.prod | xargs)
 ./deploy/backup/restore.sh /path/to/oldb-XXXX.tar.enc
 ```
 
+## E-posta (SMTP)
+
+Aktivasyon ve şifre sıfırlama mailleri SMTP ile gider. Lokalde Mailpit (`localhost:8025`) mailleri yakalar, gerçek kutuya göndermez. Prod'da gerçek bir transactional SMTP sağlayıcısı gerekir (Resend, Brevo, Mailgun, Amazon SES, Postmark vb.; kendi mail sunucunuzu kurmayın, spam'e düşer).
+
+1. Sağlayıcıda hesap açın ve gönderim alan adını ekleyin (ör. `oldb.app`).
+2. Sağlayıcının verdiği DNS kayıtlarını alan adına ekleyin: SPF, DKIM ve önerilirse DMARC (`v=DMARC1; p=none; rua=mailto:...`). Doğrulama bitmeden mailler spam'e düşer veya reddedilir.
+3. `.env.prod` içine yazın:
+   - `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT=587` (STARTTLS prod'da zorunlu), `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `SPRING_MAIL_SSL_TRUST` (host ile aynı)
+   - `APP_AUTH_MAIL_FROM=OLDB <noreply@your-domain.com>`: doğrulanmış alan adında olmalı. Çoğu sağlayıcıda SMTP kullanıcı adı bir e-posta adresi değildir (`resend`, `apikey` gibi), bu yüzden bu alan zorunlu; boş veya `example.com` ise API başlamaz.
+4. Şifreleri yalnızca VPS'teki `.env.prod` içinde tutun, repoya koymayın. Parola sızarsa sağlayıcıdan yenisini üretip API'yi yeniden başlatın.
+5. Canlıya almadan önce gerçek bir adresle kayıt olup aktivasyon ve şifre sıfırlama maillerinin Gmail ve iCloud'da gelen kutusuna (spam değil) düştüğünü deneyin.
+6. Hacim: günlük birkaç yüz mail için sağlayıcıların ücretsiz katmanı yeter. Sağlayıcı panelinden bounce/şikayet oranını izleyin.
+
 ## iOS app env
 
 ```

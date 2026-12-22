@@ -36,6 +36,7 @@ public class BookSocialService {
     private final ActivityRepository activityRepository;
     private final UserBlockService userBlockService;
     private final UserDiscoveryService userDiscoveryService;
+    private final BookCommunityStatsService statsService;
 
     public BookSocialService(
             BookRepository bookRepository,
@@ -44,7 +45,8 @@ public class BookSocialService {
             UserRepository userRepository,
             ActivityRepository activityRepository,
             UserBlockService userBlockService,
-            UserDiscoveryService userDiscoveryService) {
+            UserDiscoveryService userDiscoveryService,
+            BookCommunityStatsService statsService) {
         this.bookRepository = bookRepository;
         this.followRepository = followRepository;
         this.bookMapRepository = bookMapRepository;
@@ -52,6 +54,7 @@ public class BookSocialService {
         this.activityRepository = activityRepository;
         this.userBlockService = userBlockService;
         this.userDiscoveryService = userDiscoveryService;
+        this.statsService = statsService;
     }
 
     public BookSocialDto getSocial(Long bookId, Long viewerId) {
@@ -62,8 +65,13 @@ public class BookSocialService {
                 .friendsReading(buildFriendsReading(bookId, viewerId))
                 .readers(userDiscoveryService.bookReaders(bookId, viewerId, 12))
                 .topReviews(buildTopReviews(bookId, viewerId))
-                .authorOtherBooks(buildAuthorOtherBooks(book, viewerId))
+                .authorOtherBooks(withStats(buildAuthorOtherBooks(book, viewerId)))
                 .build();
+    }
+
+    private List<BookDto> withStats(List<BookDto> books) {
+        statsService.attachBooks(books);
+        return books;
     }
 
     private List<FriendReadingDto> buildFriendsReading(Long bookId, Long viewerId) {

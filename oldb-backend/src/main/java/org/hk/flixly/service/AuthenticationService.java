@@ -92,10 +92,9 @@ public class AuthenticationService {
                         "Bu e-posta zaten kayıtlı. Giriş yapabilirsiniz."
                 );
             }
-            existing.setPassword(passwordEncoder.encode(dto.getPassword()));
-            if (dto.getFullName() != null && !dto.getFullName().isBlank()) {
-                existing.setFullName(dto.getFullName());
-            }
+            // Pending (unactivated) account: never overwrite the stored password or name.
+            // Otherwise anyone could register a victim's e-mail with their own password and the
+            // victim's activation click would hand over the account. Only re-send the activation mail.
             boolean sent = trySendActivationEmail(existing);
             return SignupResponse.activationResent(sent);
         }
@@ -195,7 +194,10 @@ public class AuthenticationService {
     private String buildActivationEmail(String fullName, String link) {
 
         // XSS veya HTML bozulmasını engelle
-        String safeName = fullName.replace("<", "&lt;").replace(">", "&gt;");
+        String safeName = (fullName == null || fullName.isBlank() ? "" : fullName)
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;");
 
         return new StringBuilder()
                 .append("<div style='font-family:Graphik-Light-Web, sans-serif; ")

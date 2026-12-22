@@ -16,13 +16,12 @@ public final class BookActivityStatus {
     public static final String READLIST = "READLIST";
     public static final String LIBRARY = "LIBRARY";
     public static final String SHOPPING = "SHOPPING";
-    public static final String DROPPED = "DROPPED";
     public static final String LIKE = "LIKE";
     public static final String FAVOURITE = "FAVOURITE";
     public static final String COMPLETED = "COMPLETED";
 
     /** Okuma yaşam döngüsü — aynı anda yalnızca biri */
-    public static final Set<String> EXCLUSIVE_READING = Set.of(READ, READLIST, DROPPED, COMPLETED);
+    public static final Set<String> EXCLUSIVE_READING = Set.of(READ, READLIST, COMPLETED);
 
     /** Bağımsız durumlar — diğerleriyle birlikte olabilir */
     public static final Set<String> INDEPENDENT = Set.of(LIBRARY, SHOPPING, LIKE, FAVOURITE);

@@ -17,4 +17,7 @@ public class GroupedActivityDto {
     private LocalDateTime occurredAt;
     private int bookCount;
     private List<FeaturedBookDto> books;
+    private Double rating;
+    private String comment;
+    private boolean spoiler;
 }

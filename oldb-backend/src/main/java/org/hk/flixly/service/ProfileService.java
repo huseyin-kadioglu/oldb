@@ -138,8 +138,6 @@ public class ProfileService {
         response.setCompletedBooks(readBooks);
         response.setLibraryBooks(statusBookListMap.getOrDefault(BookActivityStatus.LIBRARY, Collections.emptyList()));
         response.setShoppingBooks(statusBookListMap.getOrDefault(BookActivityStatus.SHOPPING, Collections.emptyList()));
-        response.setDroppedBooks(statusBookListMap.getOrDefault(BookActivityStatus.DROPPED, Collections.emptyList()));
-
         List<UserActivityEntity> userActivities = activityRepository.findAllByUserId(userEntity.getId());
         response.setRecentActivity(buildRecentActivities(
                 userActivities, bookIdToEntityMap, authorIdToEntityMap, userEntity.getId()));
@@ -177,7 +175,6 @@ public class ProfileService {
         if (response.getReadBooks() == null) response.setReadBooks(Collections.emptyList());
         if (response.getLibraryBooks() == null) response.setLibraryBooks(Collections.emptyList());
         if (response.getShoppingBooks() == null) response.setShoppingBooks(Collections.emptyList());
-        if (response.getDroppedBooks() == null) response.setDroppedBooks(Collections.emptyList());
         if (response.getContinueReading() == null) response.setContinueReading(Collections.emptyList());
         if (response.getRecentActivity() == null) response.setRecentActivity(Collections.emptyList());
         if (response.getReviews() == null) response.setReviews(Collections.emptyList());

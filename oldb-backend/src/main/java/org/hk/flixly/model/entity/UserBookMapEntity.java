@@ -22,7 +22,7 @@ public class UserBookMapEntity {
 
     private Long userId;
     private Long bookId;
-    private String status; // READ, READLIST, LIBRARY, DROPPED, LIKE, FAVOURITE
+    private String status; // READ, READLIST, LIBRARY, SHOPPING, LIKE, FAVOURITE
     /** LIBRARY durumunda: PHYSICAL veya PDF */
     private String libraryFormat;
     /** Okuma ilerlemesi (sayfa) — READLIST / devam eden okumalar */
@@ -32,10 +32,17 @@ public class UserBookMapEntity {
 
     private LocalDateTime updatedAt;
 
+    /** İlk ekleme anı. Sonraki güncellemeler bu alanı değiştirmez. Eski satırlarda boş kalabilir. */
+    private LocalDateTime createdAt;
+
     @PrePersist
     void onCreate() {
+        LocalDateTime now = LocalDateTime.now();
+        if (createdAt == null) {
+            createdAt = now;
+        }
         if (updatedAt == null) {
-            updatedAt = LocalDateTime.now();
+            updatedAt = now;
         }
     }
 
