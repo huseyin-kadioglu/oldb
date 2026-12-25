@@ -67,12 +67,16 @@ Aktivasyon ve şifre sıfırlama mailleri SMTP ile gider. Lokalde Mailpit (`loca
 
 ## iOS app env
 
+Üretim derlemesi `oldb-mobile/eas.json` içindeki production profilini kullanır:
+
 ```
-EXPO_PUBLIC_API_URL=https://api.example.com
-EXPO_PUBLIC_PRIVACY_URL=https://api.example.com/privacy
-EXPO_PUBLIC_TERMS_URL=https://api.example.com/terms
-EXPO_PUBLIC_SUPPORT_URL=https://api.example.com/support
-EXPO_PUBLIC_COMMUNITY_GUIDELINES_URL=https://api.example.com/community
+EXPO_PUBLIC_API_URL=https://oldb.app
+EXPO_PUBLIC_PRIVACY_URL=https://oldb.app/privacy
+EXPO_PUBLIC_TERMS_URL=https://oldb.app/terms
+EXPO_PUBLIC_SUPPORT_URL=https://oldb.app/support
+EXPO_PUBLIC_COMMUNITY_GUIDELINES_URL=https://oldb.app/community
 ```
 
-Set Apple Team ID in `deploy/static/.well-known/apple-app-site-association` and enable Associated Domains on the iOS app.
+`oldb.app` DNS ve HTTPS yayına alınmadan bu adresler çalışmaz. Apple Team ID değerini `deploy/static/.well-known/apple-app-site-association` içindeki `TEAMID` yerine yazın. Associated Domains uygulama tarafında `applinks:oldb.app` olarak ayarlıdır.
+
+İnceleme hesabı repoda tutulmaz. Canlı API ayağa kalkınca önceden aktive edilmiş bir hesap oluşturun ve App Store Connect inceleme notuna yazın.
