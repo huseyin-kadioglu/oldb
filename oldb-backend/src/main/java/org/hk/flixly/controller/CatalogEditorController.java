@@ -41,7 +41,7 @@ import java.util.Map;
 @CrossOrigin
 @RestController
 @RequestMapping("/admin/catalog")
-@PreAuthorize("hasAnyRole('ADMIN','MODERATOR')")
+@PreAuthorize("hasRole('ADMIN')")
 public class CatalogEditorController {
 
     private final AuthorService authorService;

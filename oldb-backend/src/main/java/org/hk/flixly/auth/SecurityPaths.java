@@ -36,7 +36,6 @@ public final class SecurityPaths {
             "/gamification/badges/**",
             "/gamification/challenges",
             "/gamification/challenges/**",
-            "/genres/**",
             "/uploads/**",
             "/comments",
             "/comments/**",

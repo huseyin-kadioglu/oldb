@@ -31,7 +31,7 @@ import {
   getAuthorById,
   getBookById,
   getBookSocial,
-  isStaffRole,
+  isAdminRole,
 } from "../../service/APIService";
 import COPY from "../../copy";
 import { showToast } from "../../utils/uiEvents";
@@ -583,7 +583,7 @@ const BookSummaryView = ({ books = [] }) => {
                 <span className="book-page-author-country"> · {authorData.country}</span>
               )}
             </p>
-            {isStaffRole(sessionStorage.getItem("userRole")) && book?.id && (
+            {isAdminRole(sessionStorage.getItem("userRole")) && book?.id && (
               <Link
                 to={`/catalogEditor/books/${book.id}`}
                 className="book-page-staff-edit"

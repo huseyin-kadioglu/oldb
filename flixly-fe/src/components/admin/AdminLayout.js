@@ -12,7 +12,7 @@ import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined
 import FlagOutlinedIcon from "@mui/icons-material/FlagOutlined";
 import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import { isStaffRole } from "../../service/APIService";
+import { isAdminRole } from "../../service/APIService";
 import "./AdminLayout.css";
 
 const CATALOG = [
@@ -35,12 +35,12 @@ const COMMUNITY = [
 const AdminLayout = () => {
   const navigate = useNavigate();
   const role = sessionStorage.getItem("userRole");
-  const allowed = isStaffRole(role);
+  const allowed = isAdminRole(role);
 
   if (!allowed) {
     return (
       <div className="admin-denied">
-        <p>Bu panel yalnızca ADMIN / MODERATOR içindir.</p>
+        <p>Bu panel yalnızca ADMIN içindir.</p>
         <button type="button" className="admin-btn" onClick={() => navigate("/")}>
           Ana sayfaya dön
         </button>

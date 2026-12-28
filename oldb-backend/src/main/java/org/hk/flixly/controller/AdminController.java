@@ -25,7 +25,7 @@ import java.util.stream.StreamSupport;
 @CrossOrigin
 @RestController
 @RequestMapping("/admin")
-@PreAuthorize("hasAnyRole('ADMIN','MODERATOR')")
+@PreAuthorize("hasRole('ADMIN')")
 public class AdminController {
 
     private final UserRepository userRepository;

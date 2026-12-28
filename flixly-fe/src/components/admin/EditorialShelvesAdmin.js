@@ -3,7 +3,7 @@ import {
   createEditorialShelf,
   deleteEditorialShelf,
   getEditorialShelf,
-  isStaffRole,
+  isAdminRole,
   listEditorialShelves,
   publishEditorialShelf,
   replaceEditorialShelfItems,
@@ -27,7 +27,7 @@ const emptyForm = {
 
 const EditorialShelvesAdmin = () => {
   const role = sessionStorage.getItem("userRole");
-  const allowed = isStaffRole(role);
+  const allowed = isAdminRole(role);
   const [shelves, setShelves] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);

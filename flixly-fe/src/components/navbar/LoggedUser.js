@@ -10,7 +10,7 @@ import { useNavigate } from "react-router-dom";
 import LoggedUserMenuItem from "./LoggedUserItem";
 import InitialAvatar from "../common/InitialAvatar";
 import { UserDisplayName } from "../common/ProVerifiedBadge";
-import { isAdminRole, isStaffRole } from "../../service/APIService";
+import { isAdminRole } from "../../service/APIService";
 
 const LoggedUser = ({ onLogout }) => {
   const navigate = useNavigate();
@@ -19,7 +19,6 @@ const LoggedUser = ({ onLogout }) => {
   const username = sessionStorage.getItem("username");
   const avatarUrl = sessionStorage.getItem("avatarUrl");
   const showAdminPanel = isAdminRole(role);
-  const showModTools = isStaffRole(role);
 
   const handleOpen = (event) => {
     setAnchorEl(event.currentTarget);
@@ -109,12 +108,12 @@ const LoggedUser = ({ onLogout }) => {
           onClose={handleClose}
         />
 
-        {showModTools && (
+        {showAdminPanel && (
           <>
             <Divider sx={{ my: 0.5, bgcolor: "rgba(255,255,255,0.1)" }} />
             <MenuItem disabled sx={{ fontSize: "11px", color: "var(--color-text-muted)", py: 0.5 }}>
               <AdminPanelSettingsIcon sx={{ fontSize: 14, mr: 1 }} />
-              {showAdminPanel ? "Admin Paneli" : "Moderasyon"}
+              Admin Paneli
             </MenuItem>
             {adminMenuItems.map((item) => (
               <LoggedUserMenuItem

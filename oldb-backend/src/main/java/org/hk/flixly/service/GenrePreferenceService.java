@@ -5,6 +5,9 @@ import org.hk.flixly.model.UserEntity;
 import org.hk.flixly.model.entity.BookEntity;
 import org.hk.flixly.model.entity.UserBookMapEntity;
 import org.hk.flixly.model.enums.BookActivityStatus;
+import org.hk.flixly.model.enums.UserRole;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.hk.flixly.repository.BookRepository;
 import org.hk.flixly.repository.UserBookMapRepository;
 import org.hk.flixly.repository.UserRepository;
@@ -29,10 +32,12 @@ public class GenrePreferenceService {
         this.bookRepository = bookRepository;
     }
 
-    public List<GenrePreferenceDto> forUsername(String username) {
-        UserEntity user = userRepository.findByUsername(username)
-                .or(() -> userRepository.findByEmail(username))
-                .orElseThrow(() -> new RuntimeException("Kullanıcı bulunamadı: " + username));
+    public List<GenrePreferenceDto> forUsername(String username, UserDetails viewer) {
+        if (viewer == null) throw new AccessDeniedException("Authentication required");
+        UserEntity user = userRepository.findByEmail(viewer.getUsername())
+                .filter(account -> UserRole.isProPlan(account.getRole()))
+                .filter(account -> username.equals(account.getProfilName()) || username.equals(account.getEmail()))
+                .orElseThrow(() -> new AccessDeniedException("PRO account owner required"));
         return forUserId(user.getId());
     }
 

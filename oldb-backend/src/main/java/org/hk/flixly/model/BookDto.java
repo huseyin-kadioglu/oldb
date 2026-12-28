@@ -54,11 +54,14 @@ public class BookDto {
     private long likeCount;
     private long currentlyReadingCount;
 
+    private Double viewerRating;
     private double averageRating;
     private long ratingCount;
 
     /** 5★ → 1★ yüzde dağılımı (toplam 100 veya 0) */
     private List<Integer> ratingDistribution;
+    // Percentages in descending half-star order (5.0 to 0.5).
+    private List<Integer> halfStarDistribution;
 
     private Integer currentPage;
     /** READLIST: Şu an okuyorum işareti (sayfa 0 olabilir) */

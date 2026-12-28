@@ -745,8 +745,11 @@ export const toggleCommentLike = async (commentId) => {
 };
 
 export const getGenrePreferences = async (username) => {
+  const token = sessionStorage.getItem("token");
+  if (!token) return [];
   const response = await axios.get(
-    `${BASE_URL}genres/preferences/${encodeURIComponent(username)}`
+    `${BASE_URL}genres/preferences/${encodeURIComponent(username)}`,
+    { headers: { Authorization: `Bearer ${token}` } }
   );
   return response.data;
 };

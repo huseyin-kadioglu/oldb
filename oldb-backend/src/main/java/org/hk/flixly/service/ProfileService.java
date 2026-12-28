@@ -162,8 +162,12 @@ public class ProfileService {
             response.setEarnedBadgeCount(0);
             response.setFeaturedBadge(null);
         }
+        boolean canViewReaderProfile = own && UserRole.isProPlan(role);
+        response.setCanViewReaderProfile(canViewReaderProfile);
         try {
-            response.setGenrePreferences(genrePreferenceService.forUserId(userEntity.getId()));
+            response.setGenrePreferences(canViewReaderProfile
+                    ? genrePreferenceService.forUserId(userEntity.getId())
+                    : Collections.emptyList());
         } catch (Exception ignored) {
             response.setGenrePreferences(Collections.emptyList());
         }

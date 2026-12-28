@@ -39,13 +39,7 @@ public interface ActivityRepository extends JpaRepository<UserActivityEntity, Lo
 
     @Query(value = """
             SELECT
-              CASE
-                WHEN rating < 1.5 THEN 1
-                WHEN rating < 2.5 THEN 2
-                WHEN rating < 3.5 THEN 3
-                WHEN rating < 4.5 THEN 4
-                ELSE 5
-              END AS star,
+              rating AS star,
               COUNT(*) AS cnt
             FROM user_activity
             WHERE book_id = :bookId AND rating > 0

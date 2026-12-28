@@ -50,6 +50,7 @@ public class ProfileInfoDTO {
     private List<BadgeProgressDto> earnedBadges;
     private FeaturedBadgeDto featuredBadge;
     private Integer earnedBadgeCount;
+    private boolean canViewReaderProfile;
     private List<GenrePreferenceDto> genrePreferences;
     private List<UserActivityWithBookDTO> recentActivity;
     private List<ReviewWithBookInfoDto> reviews;

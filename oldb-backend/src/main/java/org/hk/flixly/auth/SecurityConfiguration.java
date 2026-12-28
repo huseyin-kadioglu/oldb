@@ -77,7 +77,7 @@ public class SecurityConfiguration {
 
                         // Staff surfaces
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers("/admin/**").hasAnyRole("ADMIN", "MODERATOR")
+                        .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/book-approvals/approve", "/book-approvals/reject/**").hasAnyRole("ADMIN", "MODERATOR")
                         .requestMatchers("/author-approvals/approve", "/author-approvals/reject/**").hasAnyRole("ADMIN", "MODERATOR")
                         .requestMatchers(HttpMethod.GET, "/book-approvals", "/book-approvals/**").hasAnyRole("ADMIN", "MODERATOR")
@@ -86,6 +86,7 @@ public class SecurityConfiguration {
 
                         // Authenticated app surfaces
                         .requestMatchers(
+                                "/genres/preferences/**",
                                 "/profile/**",
                                 "/userActivity/**",
                                 "/comments/**",

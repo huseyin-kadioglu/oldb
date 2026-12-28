@@ -8,7 +8,7 @@ import ExpandableText from "../ui/ExpandableText";
 import PhotoFrame from "../frame/PhotoFrame";
 import CommentSection from "../common/CommentSection";
 import { AuthorPageSkeleton } from "../common/Skeleton";
-import { getAuthorById, rateAuthor, updateCatalogAuthor, isStaffRole } from "../../service/APIService";
+import { getAuthorById, rateAuthor, updateCatalogAuthor, isAdminRole } from "../../service/APIService";
 import { showToast } from "../../utils/uiEvents";
 import "../ui/folios-ui.css";
 import "./Author.css";
@@ -63,7 +63,7 @@ const Author = () => {
   const [portraitDraft, setPortraitDraft] = useState("");
   const [portraitSaving, setPortraitSaving] = useState(false);
   const isLoggedIn = !!sessionStorage.getItem("token");
-  const isStaff = isStaffRole(sessionStorage.getItem("userRole"));
+  const isAdmin = isAdminRole(sessionStorage.getItem("userRole"));
 
   const fetchAuthor = useCallback(async () => {
     setLoading(true);
@@ -243,7 +243,7 @@ const Author = () => {
             variant="avatar"
           />
 
-          {isStaff && (
+          {isAdmin && (
             <div className="author-portrait-admin">
               {!portraitEditing ? (
                 <button

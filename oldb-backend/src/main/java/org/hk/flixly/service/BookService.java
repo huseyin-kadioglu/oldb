@@ -360,8 +360,10 @@ public class BookService {
                 authorMap
         ).get(0);
         statsService.attachBooks(List.of(dto));
-        dto.setRatingDistribution(getRatingDistributionPercents(bookId));
+        attachRatingDistribution(dto, activityRepository.findRatingDistributionByBookId(bookId));
         if (userId != null) {
+            dto.setViewerRating(activityRepository.findMaxRatingsByBookAndUsers(bookId, List.of(userId))
+                    .stream().map(row -> ((Number) row[1]).doubleValue()).findFirst().orElse(0.0));
             bookMapRepository.findByUserIdAndBookIdAndStatus(userId, bookId, "READLIST")
                     .ifPresent(m -> {
                         dto.setCurrentPage(m.getCurrentPage());
@@ -375,27 +377,26 @@ public class BookService {
         return dto;
     }
 
-    public List<Integer> getRatingDistributionPercents(Long bookId) {
-        List<Object[]> rows = activityRepository.findRatingDistributionByBookId(bookId);
-        int[] counts = new int[6]; // index 1..5
-        int total = 0;
-        if (rows != null) {
-            for (Object[] row : rows) {
-                int star = ((Number) row[0]).intValue();
-                int cnt = ((Number) row[1]).intValue();
-                if (star >= 1 && star <= 5) {
-                    counts[star] = cnt;
-                    total += cnt;
-                }
-            }
+    static void attachRatingDistribution(BookDto dto, List<Object[]> rows) {
+        long[] whole = new long[5];
+        long[] half = new long[10];
+        long total = 0;
+        for (Object[] row : rows) {
+            double rating = ((Number) row[0]).doubleValue();
+            long count = ((Number) row[1]).longValue();
+            // Preserve the original whole-star bins for web and older clients.
+            whole[5 - (int) Math.max(1, Math.min(5, Math.round(rating)))] += count;
+            half[10 - (int) Math.max(1, Math.min(10, Math.round(rating * 2)))] += count;
+            total += count;
         }
-        List<Integer> percents = new ArrayList<>();
-        for (int star = 5; star >= 1; star--) {
-            if (total == 0) {
-                percents.add(0);
-            } else {
-                percents.add((int) Math.round(100.0 * counts[star] / total));
-            }
+        dto.setRatingDistribution(percentages(whole, total));
+        dto.setHalfStarDistribution(percentages(half, total));
+    }
+
+    private static List<Integer> percentages(long[] counts, long total) {
+        List<Integer> percents = new ArrayList<>(counts.length);
+        for (long count : counts) {
+            percents.add(total == 0 ? 0 : (int) Math.round(100.0 * count / total));
         }
         return percents;
     }

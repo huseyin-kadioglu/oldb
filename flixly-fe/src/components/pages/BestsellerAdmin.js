@@ -5,7 +5,7 @@ import {
   deleteBestsellerList,
   getBestsellerList,
   getBestsellerMissingBooks,
-  isStaffRole,
+  isAdminRole,
   listBestsellerLists,
   publishBestsellerList,
   replaceBestsellerItems,
@@ -27,7 +27,7 @@ const emptyForm = {
 const BestsellerAdmin = () => {
   const navigate = useNavigate();
   const role = sessionStorage.getItem("userRole");
-  const allowed = isStaffRole(role);
+  const allowed = isAdminRole(role);
 
   const [lists, setLists] = useState([]);
   const [form, setForm] = useState(emptyForm);
