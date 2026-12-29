@@ -42,3 +42,20 @@ EAS production ortamında EXPO_PUBLIC_API_URL değerini aynı HTTPS kök adresin
 Mobil uygulama alan adını ve yasal sayfa bağlantılarını bu adresten türetir.
 EXPO_PUBLIC_ değişkenleri uygulamada görünür. Bunlara gizli değer koyma.
 Alan adı değişiminden sonra iOS uygulamasını yeniden derle ve Universal Links yapılandırmasını doğrula.
+
+## Production kaynakları ve yönlendirme testi
+
+Başlangıç hesabı 2 vCPU ve 4 GiB RAM olan bir VPS içindir. API 1 CPU ve 1536 MiB,
+PostgreSQL 0,75 CPU ve 768 MiB, Caddy 0,25 CPU ve 256 MiB ile sınırlıdır.
+API bellek sınırının yüzde 55'i JVM heap üst sınırıdır. Değerleri yük testi sonucuna göre güncelle.
+Her production servisi en fazla üç adet 10 MiB Docker log dosyası tutar.
+
+Caddy kendi sağlığını 127.0.0.1 üzerinde 8081 portundan kontrol eder. Dışarıdan API sağlığını
+/actuator/health üzerinden izle. Sağlık kontrolü tek başına konteyneri yeniden başlatmaz.
+
+Yeni controller yolları için deploy/Caddyfile ve deploy/scripts/check-routes.sh dosyalarını
+birlikte güncelle. Depo kökünde PowerShell ile izole testi çalıştır.
+
+    docker run --rm --network none -v "${PWD}/deploy:/checks:ro" -v "${PWD}/deploy/static:/srv/static:ro" caddy:2.8-alpine sh /checks/scripts/check-routes.sh
+
+Bu test API yerine yerel bir HTTP yanıtı kullanır. TLS, gerçek API ve veritabanı bağlantısı ayrıca doğrulanmalıdır.
