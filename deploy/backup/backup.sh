@@ -9,6 +9,8 @@ compose() {
   docker compose -f "${COMPOSE_FILE:-docker-compose.prod.yml}" --env-file "${ENV_FILE:-.env.prod}" "$@"
 }
 dir=${OLDB_BACKUP_DIR:-/var/backups/oldb}
+days=${OLDB_BACKUP_KEEP_DAYS:-14}
+case "$days" in ''|*[!0-9]*|0*) echo "Invalid retention" >&2; exit 1 ;; esac
 mkdir -p "$dir"
 work=$(mktemp -d "$dir/tmp.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -19,6 +21,6 @@ test -s "$work/db.dump"
 tar -tf "$work/uploads.tar" >/dev/null
 tar -C "$work" -cf "$work/bundle.tar" db.dump uploads.tar
 openssl enc -aes-256-cbc -salt -pbkdf2 -pass env:OLDB_BACKUP_PASSPHRASE < "$work/bundle.tar" > "$work/backup.enc"
-mv "$work/backup.enc" "$enc"
-find "$dir" -maxdepth 1 -type f -name 'oldb-*.tar.enc' -mtime +"${OLDB_BACKUP_KEEP_DAYS:-14}" -delete
+ln "$work/backup.enc" "$enc"
+find "$dir" -maxdepth 1 -type f -name 'oldb-*.tar.enc' -mtime +"$((days-1))" -delete
 echo "Wrote $enc"

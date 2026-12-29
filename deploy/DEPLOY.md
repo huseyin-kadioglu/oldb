@@ -63,10 +63,36 @@ Do not parse .env.prod with xargs. Run from the project root with db and api hea
 
     sh deploy/backup/backup.sh
 
-Example VPS crontab entry for a daily backup at 03:15 server time. Adapt the project
-path and provide the secret in a private single-line file readable by the job owner.
+### Daily offsite backup on a systemd VPS
 
-    15 3 * * * cd /opt/oldb && OLDB_BACKUP_PASSPHRASE="$(cat /etc/oldb/backup-key)" sh deploy/backup/backup.sh
+Use the timer instead of a second cron job. It runs at 03:15 Istanbul time and
+catches up after downtime. The service expects the checkout at /opt/oldb.
+Configure the service account's SSH alias with a dedicated key and a verified host
+key. On the remote host create a private oldb-backups directory and configure
+independent retention. The remote account needs scp, sha256sum and mv.
+
+Create /etc/oldb/backup-key with a single line containing the backup secret.
+Set permissions to 0600 on that file and /etc/oldb/backup.env. Example environment:
+
+    OLDB_BACKUP_HOST=oldb-vault
+    OLDB_ALERT_URL=https://replace.invalid/webhook
+    OLDB_BACKUP_KEEP_DAYS=14
+
+The webhook must accept a JSON text field. The job uploads only the encrypted
+archive and checks the remote SHA-256 before publishing it. Monitor the timer
+and service journal separately for missed runs or unavailable webhooks.
+Local pruning occurs after a successful local archive, before remote transfer.
+
+After VPS setup and approval, install and check the job from the project root:
+
+    install -m 0644 deploy/backup/oldb-backup.{service,timer} /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl start oldb-backup.service
+    journalctl -u oldb-backup.service -n 30
+    systemctl enable --now oldb-backup.timer
+    systemctl list-timers oldb-backup.timer
+
+Run bash deploy/backup/test-daily.sh for a local simulation without network access.
 
 Monitor exit status, copy successful archives off-host and verify the trusted copy
 before recovery. Default local retention is 14 days. Schedule during a quiet period.

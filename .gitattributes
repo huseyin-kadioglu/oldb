@@ -2,3 +2,5 @@
 deploy/scripts/check-routes.sh text eol=lf
 deploy/backup/*.sh text eol=lf
 deploy/scripts/rehearse.sh text eol=lf
+deploy/backup/*.service text eol=lf
+deploy/backup/*.timer text eol=lf

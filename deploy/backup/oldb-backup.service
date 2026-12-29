@@ -1,0 +1,13 @@
+[Unit]
+Description=OLDB encrypted offsite backup
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/oldb
+EnvironmentFile=/etc/oldb/backup.env
+ExecStart=/bin/sh deploy/backup/daily.sh
+TimeoutStartSec=1h
+UMask=0077
