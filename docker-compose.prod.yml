@@ -8,8 +8,17 @@
 
 name: oldb-prod
 
+x-log-policy: &log-policy
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
+    cpus: "0.75"
+    mem_limit: 768m
+    logging: *log-policy
     image: postgres:17
     restart: unless-stopped
     environment:
@@ -25,9 +34,12 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-    # No ports: section — Postgres is unreachable from the public internet.
+    # No published ports: section — Postgres is unreachable from the public internet.
 
   api:
+    cpus: "1.0"
+    mem_limit: 1536m
+    logging: *log-policy
     build:
       context: ./oldb-backend
       dockerfile: Dockerfile
@@ -39,6 +51,7 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       OLD_B_DOMAIN: ${OLD_B_DOMAIN:?Set OLD_B_DOMAIN}
       TZ: Europe/Istanbul
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=55 -XX:ActiveProcessorCount=1"
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:?Set POSTGRES_DB}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Set POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
@@ -69,7 +82,7 @@ services:
       AUTH_APPLE_KEY_ID: ${AUTH_APPLE_KEY_ID:-}
       AUTH_APPLE_PRIVATE_KEY_PEM: ${AUTH_APPLE_PRIVATE_KEY_PEM:-}
       AUTH_APPLE_TOKEN_ENCRYPTION_KEY: ${AUTH_APPLE_TOKEN_ENCRYPTION_KEY:-}
-      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health
     volumes:
       - oldb_uploads:/var/oldb/uploads
     networks:
@@ -84,6 +97,15 @@ services:
       start_period: 90s
 
   caddy:
+    cpus: "0.25"
+    mem_limit: 256m
+    logging: *log-policy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/healthz | grep -qx ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     image: caddy:2.8-alpine
     restart: unless-stopped
     depends_on:

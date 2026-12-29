@@ -2,49 +2,56 @@
 	email {$ACME_EMAIL}
 }
 
+http://127.0.0.1:8081 {
+	respond /healthz "ok" 200
+}
+
 # Public edge for API + legal/static deep-link fallbacks (iOS App Store product).
 # Admin UI is NOT served here — see deploy/ADMIN_ACCESS.md.
 {$OLD_B_DOMAIN} {
 	encode gzip
 
-	handle /api/* {
+	@backend path_regexp backend ^/(api|uploads|activity|admin|author-approvals|authors|blocks|book-approvals|books|comments|discover|gamification|genres|home|notifications|profile|rankings|reports|search|userActivity|users)(/|$)
+	handle @backend {
 		reverse_proxy api:8080
 	}
 
-	handle /uploads/* {
+	@more path /actuator/health /community/stats /community/reviews /community/stats/* /community/reviews/*
+	handle @more {
 		reverse_proxy api:8080
 	}
 
-	handle /actuator/health {
-		reverse_proxy api:8080
-	}
-
-	handle /privacy* {
+	@privacy path /privacy /privacy/
+	handle @privacy {
 		root * /srv/static
 		rewrite * /privacy.html
 		file_server
 	}
 
-	handle /terms* {
+	@terms path /terms /terms/
+	handle @terms {
 		root * /srv/static
 		rewrite * /terms.html
 		file_server
 	}
 
-	handle /support* {
+	@support path /support /support/
+	handle @support {
 		templates
 		root * /srv/static
 		rewrite * /support.html
 		file_server
 	}
 
-	handle /community* {
+	@community path /community /community/
+	handle @community {
 		root * /srv/static
 		rewrite * /community-guidelines.html
 		file_server
 	}
 
-	handle /reset-password* {
+	@reset-password path /reset-password /reset-password/
+	handle @reset-password {
 		root * /srv/static
 		rewrite * /reset-password.html
 		file_server
@@ -57,9 +64,13 @@
 		file_server
 	}
 
-	handle {
+	handle / {
 		root * /srv/static
 		rewrite * /index.html
 		file_server
+	}
+
+	handle {
+		respond "Not found" 404
 	}
 }

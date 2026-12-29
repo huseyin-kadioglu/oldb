@@ -6,6 +6,11 @@ name: oldb
 services:
   db:
     image: postgres:17
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     container_name: my_postgres
     restart: unless-stopped
     environment:
@@ -19,6 +24,11 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.21
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     container_name: oldb_mailpit
     restart: unless-stopped
     ports:
