@@ -1,0 +1,7 @@
+.env*
+target
+uploads
+.git
+*.dump
+*.pem
+**/application-local.properties

@@ -1,3 +1,4 @@
+# docker compose --env-file .env.local up -d
 name: oldb
 # Local development: Postgres + Mailpit.
 # Mailpit UI: http://localhost:8025  SMTP: localhost:1025
@@ -8,9 +9,9 @@ services:
     container_name: my_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: myuser
-      POSTGRES_PASSWORD: mypassword
-      POSTGRES_DB: mydatabase
+      POSTGRES_USER: ${LOCAL_DB_USER:?Set LOCAL_DB_USER}
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:?Set LOCAL_DB_PASSWORD}
+      POSTGRES_DB: ${LOCAL_DB_NAME:?Set LOCAL_DB_NAME}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:

@@ -10,3 +10,4 @@
 /backups/
 .idea/
 .expo/
+!.env.local.example

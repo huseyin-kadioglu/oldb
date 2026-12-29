@@ -1,5 +1,7 @@
 # Oldb
 
+[Local ve production ortam kurulumu](deploy/ENVIRONMENTS.md)
+
 **Oldb**, kullanıcıların kitap ekleyip takip edebildiği, profiller oluşturabildiği ve kitaplar hakkında detaylı bilgi alabileceği modern bir React tabanlı web uygulamasıdır.
 
 ![image](https://github.com/user-attachments/assets/d2a28a74-3c3f-4184-a3e7-949892c2e323)
@@ -59,7 +61,7 @@ Ayrıca kullanıcılar kitap ekleyerek community'e destek olabilir, bunun karş�
 ### Veritabanı
 
 ```bash
-docker compose up -d
+docker compose --env-file .env.local up -d
 ```
 
 ### Backend

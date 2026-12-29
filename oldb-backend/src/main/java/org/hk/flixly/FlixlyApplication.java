@@ -7,7 +7,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class FlixlyApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(FlixlyApplication.class, args);
+		SpringApplication app = new SpringApplication(FlixlyApplication.class);
+		app.addInitializers(context -> EnvironmentCheck.verify(context.getEnvironment()));
+		app.run(args);
 	}
 
 }
