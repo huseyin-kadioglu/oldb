@@ -1,0 +1,15 @@
+{
+  "folders": [
+    {
+      "name": "OLDB",
+      "path": "."
+    },
+    {
+      "name": "oldb-mobile",
+      "path": "oldb-mobile"
+    }
+  ],
+  "settings": {
+    "git.autoRepositoryDetection": true
+  }
+}
