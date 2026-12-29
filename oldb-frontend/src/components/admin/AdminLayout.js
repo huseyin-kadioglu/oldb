@@ -21,7 +21,7 @@ const CATALOG = [
   { to: "/admin/authors", label: "Yazarlar", icon: GroupsOutlinedIcon },
   { to: "/admin/import", label: "Katalog Import", icon: DownloadOutlinedIcon },
   { to: "/admin/bestsellers", label: "Çok Satanlar", icon: StarOutlineIcon },
-  { to: "/admin/shelves", label: "Ana sayfa rafları", icon: ViewCarouselOutlinedIcon },
+  { to: "/admin/shelves", label: "Anasayfa vitrinleri", icon: ViewCarouselOutlinedIcon },
   { to: "/admin/store-links", label: "Mağaza Bağlantıları", icon: LinkOutlinedIcon },
 ];
 
@@ -32,7 +32,7 @@ const COMMUNITY = [
   { to: "/admin/users", label: "Kullanıcı Yönetimi", icon: ShieldOutlinedIcon },
 ];
 
-const AdminLayout = () => {
+const AdminLayout = ({ staff = false, onLogout }) => {
   const navigate = useNavigate();
   const role = sessionStorage.getItem("userRole");
   const allowed = isAdminRole(role);
@@ -76,11 +76,16 @@ const AdminLayout = () => {
         <div className="admin-nav-group">
           <div className="admin-nav-label">Katalog</div>
           {CATALOG.map(renderItem)}
+          {staff && renderItem({to: "/admin/discover", label: "Keşfet koleksiyonları", icon: ViewCarouselOutlinedIcon})}
         </div>
         <div className="admin-nav-group">
           <div className="admin-nav-label">Topluluk</div>
           {COMMUNITY.map(renderItem)}
         </div>
+      {staff && <>
+          {renderItem({to: "/admin/database", label: "Veritabanı", icon: ShieldOutlinedIcon})}
+          <button className="admin-btn" onClick={onLogout}>Çıkış yap</button>
+        </>}
       </aside>
       <main className="admin-main">
         <Outlet />

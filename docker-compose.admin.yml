@@ -1,0 +1,28 @@
+# Overlay on docker-compose.prod.yml. No changes to the database service.
+services:
+  api:
+    environment:
+      APP_CORS_ALLOWED_ORIGIN_PATTERNS: "${APP_CORS_ALLOWED_ORIGIN_PATTERNS:?Set CORS},https://admin.${OLD_B_DOMAIN:?Set domain}"
+  caddy:
+    image: oldb-admin-edge:${ADMIN_TAG:-local}
+    build:
+      context: ./oldb-frontend
+      dockerfile: Dockerfile.admin
+      args:
+        REACT_APP_API_URL: https://${OLD_B_DOMAIN:?Set domain}
+    environment:
+      ADMIN_HASH: ${ADMIN_HASH:?Set quoted bcrypt hash}
+  pgadmin:
+    profiles: ["maintenance"]
+    image: dpage/pgadmin4:9.20
+    restart: "no"
+    ports:
+      - "127.0.0.1:5050:80"
+    env_file:
+      - path: .env.pgadmin
+        required: false
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks: [oldb_net]
+volumes:
+  pgadmin_data:

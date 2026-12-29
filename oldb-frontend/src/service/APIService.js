@@ -25,10 +25,8 @@ const BOOKS_BY_YEAR_API = BASE_URL + "books/publishYear/"; // Backend URL
 const AUTHOR_API = BASE_URL + "authors/"; // Backend URL
 const PROFILE_API = BASE_URL + "profile/"; // Backend URL
 const BOOK_APPROVAL_API = BASE_URL + "book-approvals";
-const AUTHOR_APPROVAL_API = BASE_URL + "author-approvals";
 const SIGNUP_API = BASE_URL + "api/auth/signup";
 const LOGIN_API = BASE_URL + "api/auth/login";
-const USER_ACTIVITY_API = BASE_URL + "userActivity/"; // Backend URL
 
   export const changePassword = async (payload) => {
   const token = getAuthToken();
@@ -833,7 +831,6 @@ export const loginAccount = async (param) => {
     );
     return response.data;
   } catch (error) {
-    console.error("Create error:", error);
     throw error;
   }
 };

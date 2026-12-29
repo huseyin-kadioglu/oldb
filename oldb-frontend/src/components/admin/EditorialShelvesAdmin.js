@@ -25,11 +25,12 @@ const emptyForm = {
   placement: "BOTH",
 };
 
-const EditorialShelvesAdmin = () => {
+const EditorialShelvesAdmin = ({ area }) => {
+  const blank = { ...emptyForm, placement: area || "BOTH" };
   const role = sessionStorage.getItem("userRole");
   const allowed = isAdminRole(role);
   const [shelves, setShelves] = useState([]);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(blank);
   const [editingId, setEditingId] = useState(null);
   const [items, setItems] = useState([]);
   const [query, setQuery] = useState("");
@@ -160,7 +161,7 @@ const EditorialShelvesAdmin = () => {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0, fontFamily: "Georgia, serif" }}>Koleksiyonlar</h1>
+      <h1 style={{ marginTop: 0, fontFamily: "Georgia, serif" }}>{area === "HOME" ? "Anasayfa vitrinleri" : area === "DISCOVER" ? "Keşfet koleksiyonları" : "Koleksiyonlar"}</h1>
       <p className="admin-muted">
         Yayınlanan ve tarih aralığındaki koleksiyonlar, seçilen yayın alanına göre Ana Sayfa,
         Keşfet veya her iki yerde görünür.
@@ -276,7 +277,7 @@ const EditorialShelvesAdmin = () => {
             onClick={() => {
               setEditingId(null);
               setEditingStatus("DRAFT");
-              setForm(emptyForm);
+              setForm(blank);
               setItems([]);
               setHits([]);
               setQuery("");
@@ -360,7 +361,7 @@ const EditorialShelvesAdmin = () => {
             </tr>
           </thead>
           <tbody>
-            {shelves.map((shelf) => (
+            {shelves.filter(s => !area || (s.placement || "BOTH") === "BOTH" || s.placement === area).map((shelf) => (
               <tr
                 key={shelf.id}
                 onClick={() => openShelf(shelf.id)}

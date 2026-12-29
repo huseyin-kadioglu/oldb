@@ -1,0 +1,20 @@
+* { box-sizing:border-box }
+body { background:#16140f; color:#ede5d5; margin:0; font:15px/1.5 system-ui,sans-serif }
+button,input,textarea { font:inherit }
+a, .staff-card small, .staff-row span:last-child { color:#d8b66f; text-decoration:none }
+h1 { font: bold 1.9rem Georgia,serif }
+.admin-shell { min-height:100vh }
+.admin-main { min-width:0; overflow:auto }
+.staff-login { min-height:100vh; display:grid; place-items:center; padding:18px }
+.staff-card { width:min(100%,690px); display:grid; gap:18px; padding:clamp(18px,4vw,36px); background:#221e18; border:1px solid #443928; border-radius:16px; overflow-wrap:anywhere }
+.staff-login .staff-card { max-width:410px }
+.staff-card :is(p,h1) { margin:0 }
+.staff-card small { letter-spacing:.14em }
+.staff-card input,.staff-card textarea { display:block; width:100%; margin-top:5px; border:1px solid #574b37; border-radius:8px; padding:10px; background:#17150f; color:inherit }
+[role=alert] { color:#ffb39d }
+.staff-list { max-width:980px }
+.staff-list header,.staff-row { display:flex; gap:16px; align-items:center; justify-content:space-between }
+.staff-row { padding:12px 6px; border-bottom:1px solid #393227; color:inherit }
+.staff-row div { flex:1 }
+.staff-row small { color:#baa991 }
+.staff-row:hover { background:#221e18 }

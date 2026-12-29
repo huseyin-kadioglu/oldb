@@ -74,6 +74,7 @@ const parseGenres = (raw) => {
 };
 
 const CatalogEditor = () => {
+  const staff = process.env.REACT_APP_ADMIN_ONLY === "true";
   const navigate = useNavigate();
   const { id: editIdParam } = useParams();
   const editId = editIdParam ? Number(editIdParam) : null;
@@ -428,7 +429,7 @@ const CatalogEditor = () => {
           <button
             type="button"
             className="ce-link-btn"
-            onClick={() => navigate("/admin/books")}
+            onClick={() => navigate(staff ? "/admin/books/new" : "/admin/books")}
           >
             ← Yeni kitap ekle
           </button>
@@ -1040,18 +1041,18 @@ const CatalogEditor = () => {
                 <button
                   type="button"
                   className="ce-link-btn"
-                  onClick={() => navigate(`/book/${lastSavedBookId}`)}
+                  onClick={() => navigate(staff ? "/admin/books" : `/book/${lastSavedBookId}`)}
                 >
-                  Kitap sayfasını aç →
+                  {staff ? "Kitap listesine dön" : "Kitap sayfasını aç →"}
                 </button>
               )}
               {isEdit && (
                 <button
                   type="button"
                   className="ce-link-btn"
-                  onClick={() => navigate(`/book/${editId}`)}
+                  onClick={() => navigate(staff ? "/admin/books" : `/book/${editId}`)}
                 >
-                  Kitap sayfasına dön →
+                  {staff ? "Kitap listesine dön" : "Kitap sayfasına dön →"}
                 </button>
               )}
             </div>

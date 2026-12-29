@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Merkezi görünür UI metinleri — kayıt/okuma dilini tutarlı tutar.
  * Sosyal feed için “Aktivite” bilinçli korunur.
  */

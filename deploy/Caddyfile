@@ -7,7 +7,8 @@ http://127.0.0.1:8081 {
 }
 
 # Public edge for API + legal/static deep-link fallbacks (iOS App Store product).
-# Admin UI is NOT served here — see deploy/ADMIN_ACCESS.md.
+# Optional private staff site is included by the admin image.
+import /etc/caddy/sites/*.caddy
 {$OLD_B_DOMAIN} {
 	encode gzip
 

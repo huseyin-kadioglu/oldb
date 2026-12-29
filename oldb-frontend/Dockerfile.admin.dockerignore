@@ -1,0 +1,6 @@
+*
+!package*.json
+!scripts/**
+!public/**
+!src/**
+!admin.caddy
