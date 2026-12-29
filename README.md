@@ -72,7 +72,7 @@ cd oldb-backend
 ### Frontend
 
 ```bash
-cd oldb-frontend   # geçiş sürecinde klasör adı flixly-fe olabilir
+cd oldb-frontend
 npm install
 npm start
 ```

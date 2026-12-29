@@ -2,7 +2,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "re
 import React, { useCallback, useEffect, useState } from "react";
 
 import "./App.css";
-import { getBooks } from "./service/APIService";
+import { getBooks, logout } from "./service/APIService";
 import Content from "./components/content/Content";
 import NavigationBar from "./components/navbar/NavigationBar";
 import ProfilePage from "./components/profile/ProfilPage";
@@ -36,6 +36,7 @@ import StoreLinksAdminPage from "./components/admin/StoreLinksAdminPage";
 import UserManagementPage from "./components/admin/UserManagementPage";
 import ApprovalsHub from "./components/admin/ApprovalsHub";
 import EditorialShelvesAdmin from "./components/admin/EditorialShelvesAdmin";
+import { getAuthToken, hydrateAuth, renewSession } from "./utils/authSession";
 
 const needsCatalogPath = (path) =>
   path.startsWith("/books") ||
@@ -58,12 +59,27 @@ const App = () => {
   const [booksLoading, setBooksLoading] = useState(false);
   const [error, setError] = useState(null);
   const [successDialogOpen, setSuccessDialogOpen] = useState(null);
-  const [token, setToken] = useState(sessionStorage.getItem("token"));
+  const [token, setToken] = useState(() => hydrateAuth());
+
+  useEffect(() => {
+    const syncAuth = async () => {
+      await renewSession();
+      setToken(getAuthToken());
+    };
+    window.addEventListener("oldb:logout", syncAuth);
+    window.addEventListener("oldb:session-expired", syncAuth);
+    document.addEventListener("visibilitychange", syncAuth);
+    const timer = window.setInterval(syncAuth, 60_000);
+    return () => {
+      window.removeEventListener("oldb:logout", syncAuth);
+      window.removeEventListener("oldb:session-expired", syncAuth);
+      document.removeEventListener("visibilitychange", syncAuth);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   const handleLogout = () => {
-    sessionStorage.clear();
-    localStorage.clear();
-    setToken(null);
+    logout();
   };
 
   const handleToken = (nextToken) => {
@@ -131,7 +147,7 @@ const App = () => {
           <Route path="/books/year/:publishYear" element={<BooksPublishYear />} />
           <Route path="/search/:searchTerm" element={<SearchView books={books} />} />
           <Route path="/discover" element={<DiscoverPage />} />
-          <Route path="/book/:bookId" element={<BookSummaryView books={books} />} />
+          <Route path="/book/:bookId" element={<BookSummaryView books={books} token={token} />} />
           <Route path="/author/:authorId" element={<Author />} />
           <Route path="/addAuthor" element={<AuthorContributeForm />} />
           <Route path="/bookContribute" element={<BookContributeForm />} />

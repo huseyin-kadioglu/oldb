@@ -435,6 +435,15 @@ public class ProfileService {
 
         response.setPagePerDay(round(pagesThisYear / (double) Math.max(daysThisYear, 1)));
         response.setPagePerDayThisMonth(round(pagesThisMonth / (double) Math.max(daysThisMonth, 1)));
+        if (datedThisYear > 0) {
+            response.setBooksPerDayThisYear(
+                    BigDecimal.valueOf(datedThisYear / (double) Math.max(daysThisYear, 1))
+                            .setScale(4, RoundingMode.HALF_UP)
+                            .doubleValue()
+            );
+        } else {
+            response.setBooksPerDayThisYear(null);
+        }
     }
 
     private static boolean isReadStatus(String status) {

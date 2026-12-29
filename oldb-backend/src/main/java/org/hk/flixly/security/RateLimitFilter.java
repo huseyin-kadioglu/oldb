@@ -60,8 +60,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (HttpMethod.POST.matches(method) && path.equals("/comments")) {
             return RateLimitService.Bucket.COMMENT;
         }
-        if (path.startsWith("/send-email")
-                || path.startsWith("/profile/change-password")
+        if (path.startsWith("/profile/change-password")
                 || path.startsWith("/profile/avatar")
                 || path.startsWith("/profile/account")
                 || (HttpMethod.POST.matches(method) && path.startsWith("/userActivity"))) {

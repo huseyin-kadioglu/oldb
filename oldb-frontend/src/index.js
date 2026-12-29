@@ -5,11 +5,15 @@ import App from "./App";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 
+import { renewSession } from "./utils/authSession";
+
+
+
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(
+renewSession().then(() => root.render(
   <Router>
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <App />
     </LocalizationProvider>
   </Router>
-);
+));

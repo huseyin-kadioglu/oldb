@@ -28,6 +28,8 @@ public class ProfileInfoDTO {
     /** Bu yıl / ay KPI'ya giren (tarihli) okuma sayısı */
     private Integer datedReadCountThisYear;
     private Integer datedReadCountThisMonth;
+    /** Bu yıl tarihli (start+end) kitap / gün; kayıt yoksa null */
+    private Double booksPerDayThisYear;
     /** Kullanıcının verdiği puanların ortalaması (0–5); puan yoksa null */
     private Double averageRating;
     /** Ardışık gün okuma/aktivite serisi */

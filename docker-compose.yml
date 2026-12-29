@@ -1,27 +1,28 @@
+name: oldb
 # Local development: Postgres + Mailpit.
 # Mailpit UI: http://localhost:8025  SMTP: localhost:1025
 # Prefer docker-compose.prod.yml for VPS. Do not add Mailpit to prod compose.
 services:
   db:
-    image: postgres:16
-    container_name: oldb_postgres_local
+    image: postgres:17
+    container_name: my_postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: myuser
       POSTGRES_PASSWORD: mypassword
       POSTGRES_DB: mydatabase
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
   mailpit:
     image: axllent/mailpit:v1.21
-    container_name: oldb_mailpit_local
+    container_name: oldb_mailpit
     restart: unless-stopped
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   postgres_data:

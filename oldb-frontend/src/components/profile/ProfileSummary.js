@@ -82,46 +82,24 @@ const ProfileSummary = ({ profileSummary, isOwnProfile }) => {
   const readingStreak = profileSummary?.readingStreak ?? 0;
   const featured = profileSummary?.featuredBadge;
 
-  const formatPace = (n) => {
-    if (n == null || Number.isNaN(Number(n))) return null;
-    const v = Number(n);
-    return v.toLocaleString("tr-TR", { maximumFractionDigits: 1, minimumFractionDigits: 0 });
-  };
-
-  const paceMonth = formatPace(profileSummary?.pagePerDayThisMonth);
-  const paceYear = formatPace(profileSummary?.pagePerDay);
-  const datedMonth = profileSummary?.datedReadCountThisMonth ?? 0;
   const datedYear = profileSummary?.datedReadCountThisYear ?? 0;
+  const pagesThisYear = Number(profileSummary?.totalPagesReadThisYear) || 0;
+  const hasYearPages = datedYear > 0 && pagesThisYear > 0;
+  const pagesHint = hasYearPages
+    ? `Yıllık toplam · ${datedYear} tarihli okuma (başlangıç–bitiş)`
+    : "Başlangıç ve bitiş tarihi olan kayıtlardan, yıllık toplam";
 
   const stats = [
-    { value: profileSummary?.bookRead ?? 0, label: "Kitap", hideZero: false },
     { value: profileSummary?.bookReadThisYear ?? 0, label: "Bu yıl", hideZero: false },
     {
-      value: profileSummary?.totalPagesRead ?? 0,
+      value: hasYearPages ? pagesThisYear : null,
       label: "Sayfa",
       hideZero: true,
-    },
-    {
-      value: paceMonth != null ? paceMonth : "0",
-      label: "Sayfa/gün · ay",
-      hideZero: false,
-      hint:
-        datedMonth > 0
-          ? `${datedMonth} tarihli okuma`
-          : "Yalnızca tarihli okumalar",
-    },
-    {
-      value: paceYear != null ? paceYear : "0",
-      label: "Sayfa/gün · yıl",
-      hideZero: false,
-      hint:
-        datedYear > 0
-          ? `${datedYear} tarihli okuma`
-          : "Yalnızca tarihli okumalar",
+      hint: pagesHint,
     },
     { value: follow.followerCount ?? 0, label: "Takipçi", hideZero: false },
     { value: follow.followingCount ?? 0, label: "Takip", hideZero: true },
-  ].filter((s) => !(s.hideZero && !s.value));
+  ].filter((s) => !(s.hideZero && (s.value == null || s.value === 0 || s.value === "0")));
 
   return (
     <header className="profile-hero">

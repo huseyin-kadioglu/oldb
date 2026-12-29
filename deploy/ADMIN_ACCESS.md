@@ -1,11 +1,11 @@
 # Admin panel — private access (not a public web app)
 
-OLDB MVP-1 is an **iOS App Store** product. `flixly-fe` remains the staff tooling UI (catalog, approvals, reports) but must **not** be published as a public user website.
+OLDB MVP-1 is an **iOS App Store** product. `oldb-frontend` remains the staff tooling UI (catalog, approvals, reports) but must **not** be published as a public user website.
 
 ## Recommended access patterns (pick one)
 
 1. **SSH tunnel (simplest)**  
-   On the VPS, leave `flixly-fe` unexposed. From your laptop:
+   On the VPS, leave `oldb-frontend` unexposed. From your laptop:
    ```bash
    ssh -L 3000:127.0.0.1:3000 user@vps
    ```
@@ -19,7 +19,7 @@ OLDB MVP-1 is an **iOS App Store** product. `flixly-fe` remains the staff toolin
 
 ## What not to do
 
-- Do not point Netlify / public DNS at `flixly-fe` for end users.
+- Do not point Netlify / public DNS at `oldb-frontend` for end users.
 - Do not open PostgreSQL ports.
 - Do not put admin static files on the public `{$OLD_B_DOMAIN}` site root (API + legal pages only).
 
@@ -30,7 +30,7 @@ Staff routes remain gated by `ADMIN` / `MODERATOR` JWT roles on the API (`/admin
 ## Local panel URL
 
 1. Backend: `http://localhost:8080`
-2. Web admin (`flixly-fe`): `http://localhost:3000/admin`
+2. Web admin (`oldb-frontend`): `http://localhost:3000/admin`
 3. Local bootstrap staff login (created on API startup if missing; **disabled in prod**):
    - email: `admin@oldb.local`
    - password: `admin`

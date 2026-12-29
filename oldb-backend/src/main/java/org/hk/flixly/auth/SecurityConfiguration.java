@@ -82,7 +82,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/author-approvals/approve", "/author-approvals/reject/**").hasAnyRole("ADMIN", "MODERATOR")
                         .requestMatchers(HttpMethod.GET, "/book-approvals", "/book-approvals/**").hasAnyRole("ADMIN", "MODERATOR")
                         .requestMatchers(HttpMethod.GET, "/author-approvals", "/author-approvals/**").hasAnyRole("ADMIN", "MODERATOR")
-                        .requestMatchers("/send-email", "/send-email/**").hasRole("ADMIN")
+                        .requestMatchers("/send-email", "/send-email/**").denyAll()
 
                         // Authenticated app surfaces
                         .requestMatchers(

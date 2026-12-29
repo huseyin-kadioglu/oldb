@@ -1,7 +1,7 @@
-# Web (CRA) lives in flixly-fe. The Netlify UI was set to `docker compose up`,
+# Web (CRA) lives in oldb-frontend. The Netlify UI was set to `docker compose up`,
 # which cannot run on Netlify builders. This file is the source of truth.
 [build]
-  base = "flixly-fe"
+  base = "oldb-frontend"
   command = "npm run build"
   publish = "build"
 

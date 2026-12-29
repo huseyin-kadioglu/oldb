@@ -5,3 +5,8 @@
 *.enc
 *.dump
 .DS_Store
+
+/oldb-mobile/
+/backups/
+.idea/
+.expo/

@@ -64,9 +64,9 @@ class SecurityConfigurationIT {
 
     @Test
     @WithMockUser(roles = "MODERATOR")
-    void moderatorCanAccessAdminListButNotMail() throws Exception {
+    void moderatorCannotAccessAdminOrMail() throws Exception {
         mockMvc.perform(get("/admin/users"))
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden());
         mockMvc.perform(post("/send-email")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"to\":\"a@b.com\",\"subject\":\"x\",\"body\":\"y\"}"))

@@ -38,7 +38,6 @@ import java.util.Map;
  * Admin / moderatör katalog editörü. Community katkı akışının aksine
  * onay kuyruğu yoktur; kayıtlar doğrudan canlı katalog tablolarına yazılır.
  */
-@CrossOrigin
 @RestController
 @RequestMapping("/admin/catalog")
 @PreAuthorize("hasRole('ADMIN')")
