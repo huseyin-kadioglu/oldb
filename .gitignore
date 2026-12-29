@@ -11,3 +11,5 @@
 .idea/
 .expo/
 !.env.local.example
+
+/catalog-exports/
