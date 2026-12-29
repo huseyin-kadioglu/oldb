@@ -43,14 +43,48 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 
 Flyway applies `V1__baseline.sql`; Hibernate runs `ddl-auto=validate`.
 
+## Docker rehearsal
+
+Run from the repository root with Bash, OpenSSL and Docker Compose 2.24.4 or newer.
+
+    bash deploy/scripts/rehearse.sh
+
+The script builds the production API, applies migrations on empty PostgreSQL 17,
+and checks the catalog and uploads through Caddy. It recreates containers, backs up
+both volumes' application data, replaces the disposable volumes and tests recovery.
+It uses a random project, an internal network, no published ports, HTTP inside the
+network and no SMTP health probe. Public TLS, DNS and delivery require separate tests.
+
 ## Backups
 
-```bash
-export $(grep -v '^#' .env.prod | xargs)
-./deploy/backup/backup.sh
-# scp /var/backups/oldb/oldb-*.tar.enc off-box
-./deploy/backup/restore.sh /path/to/oldb-XXXX.tar.enc
-```
+Set OLDB_BACKUP_PASSPHRASE in the backup process environment from a private secret
+store. Keep a separate recovery copy. Use a dedicated directory (default /var/backups/oldb).
+Do not parse .env.prod with xargs. Run from the project root with db and api healthy.
+
+    sh deploy/backup/backup.sh
+
+Example VPS crontab entry for a daily backup at 03:15 server time. Adapt the project
+path and provide the secret in a private single-line file readable by the job owner.
+
+    15 3 * * * cd /opt/oldb && OLDB_BACKUP_PASSPHRASE="$(cat /etc/oldb/backup-key)" sh deploy/backup/backup.sh
+
+Monitor exit status, copy successful archives off-host and verify the trusted copy
+before recovery. Default local retention is 14 days. Schedule during a quiet period.
+The PostgreSQL snapshot and uploads are captured sequentially. Pause writes if they
+must represent exactly the same instant.
+
+Restore only a trusted archive to a fresh project with an empty database and uploads
+volume. Do not reuse production volume names. Use the same COMPOSE_PROJECT_NAME for
+all recovery steps, and set the recovery secret in the shell environment.
+
+    export COMPOSE_PROJECT_NAME=oldb-recovery
+    docker compose -f docker-compose.prod.yml --env-file .env.prod build api
+    docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --wait db
+    sh deploy/backup/restore.sh /path/to/oldb-XXXX.tar.enc
+
+Check both resources before exposing the recovery project. If file extraction fails
+after database restore, retry on a new empty recovery project. Database restore is
+transactional, filesystem extraction is separate.
 
 ## E-posta (SMTP)
 

@@ -1,35 +1,24 @@
 #!/usr/bin/env sh
-# Encrypted Postgres + optional uploads backup. Run on the VPS via cron.
-# Requires: docker, openssl (or gpg). Does not publish DB ports.
 set -eu
-
-COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
-ENV_FILE="${ENV_FILE:-.env.prod}"
-BACKUP_DIR="${OLDB_BACKUP_DIR:-/var/backups/oldb}"
-PASSPHRASE="${OLDB_BACKUP_PASSPHRASE:?OLDB_BACKUP_PASSPHRASE required}"
-KEEP_DAYS="${OLDB_BACKUP_KEEP_DAYS:-14}"
-STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-WORKDIR="${BACKUP_DIR}/tmp-${STAMP}"
-mkdir -p "$BACKUP_DIR" "$WORKDIR"
-
-echo "Dumping Postgres via compose exec ..."
-docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T db \
-  pg_dump -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" -Fc > "$WORKDIR/db.dump"
-
-if docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T api true 2>/dev/null; then
-  echo "Archiving uploads volume snapshot (best-effort via api container) ..."
-  docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T api \
-    sh -c 'cd /var/oldb && tar -cf - uploads' > "$WORKDIR/uploads.tar" || true
-fi
-
-ARCHIVE="$BACKUP_DIR/oldb-${STAMP}.tar"
-ENC="$ARCHIVE.enc"
-tar -C "$WORKDIR" -cf "$ARCHIVE" .
-openssl enc -aes-256-cbc -salt -pbkdf2 -in "$ARCHIVE" -out "$ENC" -pass "pass:${PASSPHRASE}"
-rm -rf "$WORKDIR" "$ARCHIVE"
-
-# Prune old encrypted backups
-find "$BACKUP_DIR" -name 'oldb-*.tar.enc' -mtime +"$KEEP_DAYS" -delete 2>/dev/null || true
-
-echo "Wrote $ENC"
-echo "Copy this file off-box (scp/rsync). Keep OLDB_BACKUP_PASSPHRASE separately."
+umask 077
+: "${OLDB_BACKUP_PASSPHRASE:?Set OLDB_BACKUP_PASSPHRASE}"
+compose() {
+  if [ -n "${OLDB_OVERRIDE:-}" ]; then
+    set -- -f "$OLDB_OVERRIDE" "$@"
+  fi
+  docker compose -f "${COMPOSE_FILE:-docker-compose.prod.yml}" --env-file "${ENV_FILE:-.env.prod}" "$@"
+}
+dir=${OLDB_BACKUP_DIR:-/var/backups/oldb}
+mkdir -p "$dir"
+work=$(mktemp -d "$dir/tmp.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+enc="$dir/oldb-$(date -u +%Y%m%dT%H%M%SZ).tar.enc"
+compose exec -T db sh -ec 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$work/db.dump"
+compose exec -T api sh -ec 'cd /var/oldb && tar -cf - uploads' > "$work/uploads.tar"
+test -s "$work/db.dump"
+tar -tf "$work/uploads.tar" >/dev/null
+tar -C "$work" -cf "$work/bundle.tar" db.dump uploads.tar
+openssl enc -aes-256-cbc -salt -pbkdf2 -pass env:OLDB_BACKUP_PASSPHRASE < "$work/bundle.tar" > "$work/backup.enc"
+mv "$work/backup.enc" "$enc"
+find "$dir" -maxdepth 1 -type f -name 'oldb-*.tar.enc' -mtime +"${OLDB_BACKUP_KEEP_DAYS:-14}" -delete
+echo "Wrote $enc"
