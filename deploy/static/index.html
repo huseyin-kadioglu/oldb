@@ -1,26 +1,40 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>OLDB</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#21392e">
+  <link rel="icon" type="image/png" href="/oldb.png">
+  <link rel="apple-touch-icon" href="/oldb.png">
+  <title>OLDB · Okuma günlüğün</title>
   <style>
-    body { margin:0; font-family: Georgia, serif; background:#1a120b; color:#f3e6d8; min-height:100vh; display:flex; align-items:center; justify-content:center; }
-    main { max-width:28rem; padding:2rem; text-align:center; }
-    a { color:#d4a574; }
-    p { color:#b9a894; line-height:1.5; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100svh; display:grid; grid-template-rows:auto 1fr auto;
+      background:#21392e; color:#faf6eb; font:1rem/1.6 system-ui,sans-serif }
+    header,main,footer { width:min(90%,68rem); margin:auto }
+    header,footer,nav,section { display:flex; align-items:center; gap:1rem; flex-wrap:wrap }
+    header { padding:1.6rem 0; font:bold 1.6rem Georgia,serif; letter-spacing:.16em }
+    img { outline:1px solid #e5bb7055; border-radius:14px }
+    main { padding:clamp(2rem,7vw,6rem) 0 }
+    h1 { font:normal clamp(3rem,8vw,6.5rem)/1.04 Georgia,serif; letter-spacing:-.045em; margin:0 }
+    em { color:#e5bb70 }
+    p { max-width:34em; font-size:clamp(1.05rem,2vw,1.3rem); color:#e1e6da; margin:1.6em 0 }
+    section { gap:.5rem }
+    section span { border:1px solid #faf6eb44; padding:.5rem 1rem; border-radius:2rem }
+    footer { justify-content:space-between; border-top:1px solid #faf6eb44; padding:1.5rem 0; color:#e1e6da }
+    a { color:inherit; text-underline-offset:.3em }
+    a:hover { color:#e5bb70 }
   </style>
 </head>
 <body>
+  <header><img src="/oldb.png" width="56" height="56" alt="">OLDB</header>
   <main>
-    <h1>OLDB</h1>
-    <p>Mobil okuma arşivi. Bu site yasal bilgilendirme ve hesap bağlantıları içindir; public web uygulaması değildir.</p>
-    <p>
-      <a href="/privacy">Gizlilik</a> ·
-      <a href="/terms">Koşullar</a> ·
-      <a href="/community">Topluluk</a> ·
-      <a href="/support">Destek</a>
-    </p>
+    <h1>Her kitap<br><em>bir iz bırakır.</em></h1>
+    <p>OLDB ile okuduklarını kaydet, kitaplara puan ver ve sıradaki kitabını keşfet. Okuma günlüğün hep yanında.</p>
+    <section aria-label="Kitap rafların"><span>Okuyacağım</span><span>Okuyorum</span><span>Okudum</span></section>
   </main>
+  <footer>OLDB · Mobil okuma günlüğü
+    <nav><a href="/support">Destek</a><a href="/community">Topluluk</a><a href="/privacy">Gizlilik</a><a href="/terms">Koşullar</a></nav>
+  </footer>
 </body>
 </html>
